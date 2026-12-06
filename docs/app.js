@@ -146,7 +146,7 @@ function home(){
  +'<div class="card"><div class="row"><div class="grow"><h3 style="margin:0">مش عارف تبدأ منين؟</h3><div class="muted">12 سؤال يحدّدوا مستواك في دقيقتين</div></div><button class="ib" data-act="go" data-arg="place">اختبر نفسك</button></div></div>'
  +'<div class="row" style="margin:12px 0"><button class="btn alt" data-act="go" data-arg="dict" style="flex:1">القاموس</button><button class="btn alt" data-act="go" data-arg="listen" style="flex:1">السماع</button><button class="btn alt" data-act="go" data-arg="review" style="flex:1">المراجعة</button></div>'
  +'<div class="row" style="margin:12px 0"><button class="btn alt" data-act="go" data-arg="verbs" style="flex:1">تصريف الأفعال</button><button class="btn alt" data-act="go" data-arg="reads" style="flex:1">القراءات</button><button class="btn alt" data-act="go" data-arg="dlg" style="flex:1">الحوارات</button></div>'
- +'<div class="row" style="margin:12px 0"><button class="btn alt" data-act="go" data-arg="phrase" style="flex:1">عبارات السفر</button><button class="btn alt" data-act="go" data-arg="num" style="flex:1">أرقام ووقت</button></div>'
+ +'<div class="row" style="margin:12px 0"><button class="btn alt" data-act="go" data-arg="phrase" style="flex:1">عبارات السفر</button><button class="btn alt" data-act="go" data-arg="num" style="flex:1">أرقام وأسعار</button></div>'
  +'<div class="row" style="margin:12px 0"><button class="btn alt" data-act="go" data-arg="flash" style="flex:1">بطاقات المفردات</button><button class="btn alt" data-act="go" data-arg="build" style="flex:1">ركّب الجملة</button></div>'
  +'<div class="row" style="margin:12px 0"><button class="btn alt" data-act="go" data-arg="mix" style="flex:1">مراجعة سريعة</button><button class="btn alt" data-act="go" data-arg="trans" style="flex:1">ترجمة قصيرة</button></div>'
  +'<div class="row" style="margin:12px 0"><button class="btn" data-act="go" data-arg="challenge" style="flex:1">تحدي الدقيقة · 60 ثانية</button><button class="btn alt" data-act="go" data-arg="gram" style="flex:1">ملخص القواعد</button></div>'
@@ -520,7 +520,7 @@ function verbsView(){
 }
 var LSN={s:null,done:false,ok:false,typed:"",mode:"short"};
 var BLD={s:null,toks:[],pool:[],picked:[],done:false,ok:false,n:0,okn:0};
-try{window.__dbg={bld:function(){return BLD},ch:function(){return CH},wr:function(){return WR}}}catch(e){}
+try{window.__dbg={bld:function(){return BLD},ch:function(){return CH},wr:function(){return WR},num:function(){return NG},itn:function(n){return itNumFull(n)},itp:function(c){return itPrice(c)}}}catch(e){}
 function norm(s){return String(s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[.,!?;:«»'"’]/g,"").replace(/\s+/g," ").trim()}
 function nextSent(mode){
  mode=mode||LSN.mode||"short";
@@ -658,6 +658,24 @@ function itNum(n){
  if(r===3)return b+"tr\u00E9";
  return b+NU[r];
 }
+var NH=["","cento","duecento","trecento","quattrocento","cinquecento","seicento","settecento","ottocento","novecento"];
+function itNumFull(n){
+ n=Math.abs(Math.floor(n||0));
+ if(n<100)return itNum(n);
+ if(n<1000)return NH[Math.floor(n/100)]+(n%100?itNum(n%100):"");
+ if(n<1000000){var k=Math.floor(n/1000),r=n%1000;return (k===1?"mille":itNumFull(k)+"mila")+(r?itNumFull(r):"")}
+ return String(n);
+}
+function euroW(n){var w=itNumFull(n);if(/ouno$/.test(w))return w.slice(0,-4)+"un";return w.replace(/uno$/,"un")}
+function itPrice(cents){
+ var e=Math.floor(cents/100),c=cents%100,s=euroW(e)+" euro";
+ if(c>0)s+=" e "+euroW(c)+(c===1?" centesimo":" centesimi");
+ return s;
+}
+function fmtPrice(cents){
+ var e=Math.floor(cents/100),c=cents%100;
+ return e+","+(c<10?"0":"")+c;
+}
 function itHour(h){
  var H=h%12;if(H===0)H=12;
  if(H===1)return "\u00C8 l'una";
@@ -674,33 +692,47 @@ var NG={on:false,mode:"mix",i:0,ok:0,q:null,ord:null,ans:false,pick:-1,tot:10};
 function rndN(n){return Math.floor(Math.random()*n)}
 function numQuestion(){
  var mode=NG.mode;if(mode==="mix")mode=(Math.random()<0.5?"num":"time");
- if(mode==="num"){
-  var n=1+rndN(100),c=itNum(n),o=[c];
-  while(o.length<4){var s=itNum(1+rndN(100));if(o.indexOf(s)<0)o.push(s)}
-  return {kind:"num",n:n,ans:c,opts:o,e:"\u0627\u0644\u0631\u0642\u0645 "+n+" = "+c};
+ if(mode==="num"||mode==="big"){
+  var big=(mode==="big"),lo=big?101:1,hi=big?9999:100;
+  var n=lo+rndN(hi-lo+1),c=itNumFull(n),o=[c];
+  while(o.length<4){var s2=itNumFull(lo+rndN(hi-lo+1));if(o.indexOf(s2)<0)o.push(s2)}
+  return {kind:mode,n:n,ans:c,opts:o,e:"\u0627\u0644\u0631\u0642\u0645 "+n+" = "+c};
+ }
+ if(mode==="price"){
+  var eu=1+rndN(999),ce=[0,10,20,25,30,40,50,60,75,90,99][rndN(11)],ct=eu*100+ce;
+  var cp=itPrice(ct),op=[cp],tries=0;
+  while(op.length<4&&tries<120){
+   tries++;
+   var d2=ct+[10,20,50,100,200,-10,-20,-50,-100,-200][rndN(10)];
+   if(d2<100||d2>99999)continue;
+   var w2=itPrice(d2);if(op.indexOf(w2)<0)op.push(w2);
+  }
+  return {kind:"price",cents:ct,ans:cp,opts:op,e:"\u20ac "+fmtPrice(ct)+" = "+cp};
  }
  var h=rndN(24),mm=[0,15,30,45][rndN(4)],c2=itClock(h,mm),o2=[c2];
- while(o2.length<4){var h2=rndN(24),m2=[0,15,30,45][rndN(4)],s2=itClock(h2,m2);if(o2.indexOf(s2)<0)o2.push(s2)}
+ while(o2.length<4){var h2=rndN(24),m2=[0,15,30,45][rndN(4)],s3=itClock(h2,m2);if(o2.indexOf(s3)<0)o2.push(s3)}
  return {kind:"time",h:h,m:mm,ans:c2,opts:o2,e:pad2(h)+":"+pad2(mm)+" = "+c2};
 }
 function numNext(){NG.q=numQuestion();NG.ord=order(NG.q.opts.length);NG.ans=false;NG.pick=-1}
 function numView(){
- var head='<header class="top"><div class="brand"><button class="ib" data-act="go" data-arg="home">\u2192</button><div><b>\u0623\u0631\u0642\u0627\u0645 \u0648\u0648\u0642\u062a</b><small>\u062a\u0645\u0631\u064a\u0646 \u0645\u0648\u0644\u0651\u062f \u062a\u0644\u0642\u0627\u0626\u064a</small></div></div></header>';
- if(!NG.on)return head+'<div class="card"><h2>\u0627\u062e\u062a\u0627\u0631 \u0627\u0644\u062a\u0645\u0631\u064a\u0646</h2><p class="muted">10 \u0623\u0633\u0626\u0644\u0629 \u0641\u064a \u0643\u0644 \u0645\u0631\u0629\u060c \u0648\u0627\u0644\u0623\u0631\u0642\u0627\u0645 \u0648\u0627\u0644\u0633\u0627\u0639\u0627\u062a \u0628\u062a\u062a\u063a\u064a\u0631 \u0643\u0644 \u0645\u0631\u0629.</p>'
+ var head='<header class="top"><div class="brand"><button class="ib" data-act="go" data-arg="home">\u2192</button><div><b>\u0623\u0631\u0642\u0627\u0645 \u0648\u0623\u0633\u0639\u0627\u0631</b><small>\u062a\u0645\u0631\u064a\u0646 \u0645\u0648\u0644\u0651\u062f \u062a\u0644\u0642\u0627\u0626\u064a</small></div></div></header>';
+ if(!NG.on)return head+'<div class="card"><h2>\u0627\u062e\u062a\u0627\u0631 \u0627\u0644\u062a\u0645\u0631\u064a\u0646</h2><p class="muted">10 \u0623\u0633\u0626\u0644\u0629 \u0641\u064a \u0643\u0644 \u0645\u0631\u0629\u060c \u0648\u0627\u0644\u0623\u0631\u0642\u0627\u0645 \u0648\u0627\u0644\u0623\u0633\u0639\u0627\u0631 \u0648\u0627\u0644\u0633\u0627\u0639\u0627\u062a \u0628\u062a\u062a\u063a\u064a\u0631 \u0643\u0644 \u0645\u0631\u0629.</p>'
   +'<button class="btn" data-act="numstart" data-arg="num">\u0623\u0631\u0642\u0627\u0645 \u0645\u0646 1 \u0644\u0640 100</button><div style="height:8px"></div>'
-  +'<button class="btn" data-act="numstart" data-arg="time">\u0627\u0644\u0633\u0627\u0639\u0629</button><div style="height:8px"></div>'
-  +'<button class="btn alt" data-act="numstart" data-arg="mix">\u0627\u0644\u0627\u062a\u0646\u064a\u0646 \u0645\u0639 \u0628\u0639\u0636</button></div>';
+  +'<button class="btn alt" data-act="numstart" data-arg="big">\u0623\u0631\u0642\u0627\u0645 \u0643\u0628\u064a\u0631\u0629 \u00b7 101 \u0644\u0640 9999</button><div style="height:8px"></div>'
+  +'<button class="btn" data-act="numstart" data-arg="price">\u0627\u0644\u0623\u0633\u0639\u0627\u0631 \u00b7 \u064a\u0648\u0631\u0648 \u0648\u0633\u0646\u062a\u0627\u062a</button><div style="height:8px"></div>'
+  +'<button class="btn alt" data-act="numstart" data-arg="time">\u0627\u0644\u0633\u0627\u0639\u0629</button><div style="height:8px"></div>'
+  +'<button class="btn alt" data-act="numstart" data-arg="mix">\u0627\u0644\u0623\u0631\u0642\u0627\u0645 \u0648\u0627\u0644\u0633\u0627\u0639\u0629 \u0645\u0639 \u0628\u0639\u0636</button></div>';
  if(NG.i>=NG.tot){
   var pct=Math.round(100*NG.ok/NG.tot);
   return head+'<div class="card center"><h2 style="font-size:34px;margin:6px 0">'+pct+'%</h2><div class="muted">'+NG.ok+' \u0645\u0646 '+NG.tot+' \u0635\u062d</div>'
-   +'<p style="margin-top:10px">'+(pct>=70?"\u062a\u0645\u0627\u0645 \u2014 \u0627\u0644\u0623\u0631\u0642\u0627\u0645 \u0648\u0627\u0644\u0648\u0642\u062a \u0628\u0642\u0648\u0627 \u0645\u0633\u062a\u0642\u0631\u064a\u0646.":"\u0643\u0645\u0651\u0644 \u062a\u0645\u0631\u064a\u0646 \u0643\u0645\u0627\u0646 \u0634\u0648\u064a\u0629.")+'</p>'
+   +'<p style="margin-top:10px">'+(pct>=70?"\u062a\u0645\u0627\u0645 \u2014 \u0627\u0644\u0623\u0631\u0642\u0627\u0645 \u0648\u0627\u0644\u0623\u0633\u0639\u0627\u0631 \u0628\u0642\u0648\u0627 \u0645\u0633\u062a\u0642\u0631\u064a\u0646.":"\u0643\u0645\u0651\u0644 \u062a\u0645\u0631\u064a\u0646 \u0643\u0645\u0627\u0646 \u0634\u0648\u064a\u0629.")+'</p>'
    +'<div class="sep"></div><button class="btn" data-act="numstart" data-arg="'+NG.mode+'">\u062c\u0648\u0644\u0629 \u062c\u062f\u064a\u062f\u0629</button><div style="height:8px"></div>'
    +'<button class="btn alt" data-act="nummenu">\u063a\u064a\u0651\u0631 \u0627\u0644\u062a\u0645\u0631\u064a\u0646</button></div>';
  }
  var q=NG.q;
- var prompt = q.kind==="num"
-   ? '<h2 style="margin:4px 0 2px">'+q.n+'</h2><div class="muted">\u0625\u0632\u0627\u064a \u0628\u062a\u062a\u0642\u0627\u0644 \u0628\u0627\u0644\u0625\u064a\u0637\u0627\u0644\u064a\u061f</div>'
-   : '<h2 style="margin:4px 0 2px;font-variant-numeric:tabular-nums" dir="ltr">'+pad2(q.h)+':'+pad2(q.m)+'</h2><div class="muted">\u0627\u0644\u0633\u0627\u0639\u0629 \u062f\u064a \u0628\u0627\u0644\u0625\u064a\u0637\u0627\u0644\u064a \u0625\u0632\u0627\u064a\u061f</div>';
+ var top=(q.kind==="time")?(pad2(q.h)+':'+pad2(q.m)):((q.kind==="price")?('\u20ac '+fmtPrice(q.cents)):String(q.n));
+ var ask=(q.kind==="time")?"\u0627\u0644\u0633\u0627\u0639\u0629 \u062f\u064a \u0628\u0627\u0644\u0625\u064a\u0637\u0627\u0644\u064a \u0625\u0632\u0627\u064a\u061f":((q.kind==="price")?"\u0627\u0644\u0633\u0639\u0631 \u062f\u0647 \u0628\u0627\u0644\u0625\u064a\u0637\u0627\u0644\u064a \u0625\u0632\u0627\u064a\u061f":"\u0627\u0644\u0631\u0642\u0645 \u062f\u0647 \u0628\u0627\u0644\u0625\u064a\u0637\u0627\u0644\u064a \u0625\u0632\u0627\u064a\u061f");
+ var prompt='<div class="center"><h2 style="margin:4px 0 2px;font-variant-numeric:tabular-nums" dir="ltr">'+top+'</h2><div class="muted">'+ask+'</div></div>';
  return head+'<div class="card"><div class="muted">\u0633\u0624\u0627\u0644 '+(NG.i+1)+' \u0645\u0646 '+NG.tot+' \u00b7 \u0635\u062d '+NG.ok+'</div>'
   +prompt
   +'<div style="height:12px"></div>'
@@ -710,10 +742,10 @@ function numView(){
     else if(k===NG.pick)cls+=" sel";
     return '<button class="'+cls+'" data-act="numpick" data-arg="'+k+'">'+esc(q.opts[oi])+'</button>';
    }).join("")
-  +(NG.ans?'<div class="exp">'+esc(q.e)+'</div>':'')+'</div>'
+  +(NG.ans?'<div class="exp"><div dir="ltr" style="font-variant-numeric:tabular-nums;font-weight:700">'+top+'</div><div style="margin-top:4px">'+esc(q.ans)+'</div></div>':'')+'</div>'
+  +(NG.ans?'<button class="btn alt" data-act="numplay">\u0627\u0633\u0645\u0639 \u0627\u0644\u0646\u0637\u0642</button>':'')
   +(NG.ans?'<button class="btn" data-act="numnext">'+(NG.i+1<NG.tot?"\u0627\u0644\u0633\u0624\u0627\u0644 \u0627\u0644\u0644\u064a \u0628\u0639\u062f\u0647 \u203a":"\u0634\u0648\u0641 \u0627\u0644\u0646\u062a\u064a\u062c\u0629 \u203a")+'</button>':'');
 }
-
 
 var FC={on:false,lv:"all",list:[],i:0,flip:false,known:0};
 function flashDeck(){
@@ -1011,6 +1043,7 @@ app.addEventListener("click",function(e){
  else if(act==="numstart"){NG={on:true,mode:a||"mix",i:0,ok:0,q:null,ord:null,ans:false,pick:-1,tot:10};numNext();go("num")}
  else if(act==="numpick"){if(NG.ans)return;NG.pick=+a;NG.ans=true;var nok=NG.ord[+a]===0;rec(nok);if(nok){NG.ok++;addXp(2)}render()}
  else if(act==="numnext"){NG.i++;if(NG.i<NG.tot)numNext();render()}
+ else if(act==="numplay"){if(NG.q&&NG.q.ans)speak(NG.q.ans,0.9)}
  else if(act==="nummenu"){NG.on=false;render()}
  else if(act==="miststart"){MQ={list:mistList(),i:0,pick:-1,ans:false,ok:0,ord:null};go("mistquiz")}
  else if(act==="mistpick"){if(MQ.ans)return;MQ.pick=+a;MQ.ans=true;var mok=MQ.ord[+a]===MQ.list[MQ.i].q.a;rec(mok);if(mok){MQ.ok++;addXp(3);delete S.miss[MQ.list[MQ.i].q.q];save()}render();}
