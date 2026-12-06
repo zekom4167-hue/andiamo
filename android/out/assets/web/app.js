@@ -37,6 +37,10 @@ LV.forEach(function(l){
     });
   });
 });
+var QMAP={};
+LV.forEach(function(l){(l.lessons||[]).forEach(function(x){(x.q||[]).forEach(function(q){
+ QMAP[q.q]={q:q,lv:l.id,l:x.id,t:x.t};
+})})});
 var SENT=[];
 LV.forEach(function(l){(l.lessons||[]).forEach(function(x){(x.d||[]).forEach(function(line){
  var t=line[1];if(t&&t.length>8&&t.length<70&&/[a-z]/i.test(t))SENT.push({t:t,ar:line[2],lv:l.id,l:x.id});
@@ -247,6 +251,7 @@ function me(){
  +'</div>'
  +'<div class="card"><h2>عن التطبيق</h2><p class="muted">أنديامو — كورس إيطالي كامل بالعربي من A1 للإتقان C2. يعمل بدون إنترنت بعد أول فتح، والنطق بيستخدم صوت الجهاز الإيطالي.</p>'
  +'<p class="muted">المالك والمطوّر: محمد ماجد</p>'
+ +'<button class="btn alt" data-act="go" data-arg="mist">دفتر أخطائي ('+Object.keys(S.miss).length+')</button><div style="height:8px"></div>'
  +'<button class="btn alt" data-act="go" data-arg="place">اختبار تحديد المستوى</button><div style="height:8px"></div>'
  +'<button class="btn alt" data-act="go" data-arg="changes">سجل التحديثات (v'+VER+')</button></div>'
  +'<div class="card"><button class="btn alt" data-act="reset">مسح كل التقدّم</button></div>';
@@ -276,6 +281,36 @@ function placeResult(){
   else { if(i===0){start="A1";why="لسه محتاج الأساسيات: ابدأ من A1.";} break; }
  }
  return {start:start,why:why};
+}
+var MQ={list:null,i:0,pick:-1,ans:false,ok:0};
+function mistList(){return Object.keys(S.miss).filter(function(k){return QMAP[k]}).map(function(k){return QMAP[k]})}
+function mistView(){
+ var L2=mistList();
+ var head='<header class="top"><div class="brand"><button class="ib" data-act="go" data-arg="home">→</button><div><b>دفتر أخطائي</b><small>الأسئلة اللي غلطت فيها</small></div></div></header>';
+ if(!L2.length)return head+'<div class="card center"><div style="color:var(--green)">'+ic("rev",36)+'</div><h2>الدفتر فاضي</h2><p class="muted">أي سؤال تغلط فيه في التمارين بيتسجّل هنا، وتقدر تراجعه لوحده.</p><button class="btn" data-act="go" data-arg="levels">ابدأ درس</button></div>';
+ return head+'<div class="card"><div class="muted">'+L2.length+' سؤال محتاج مراجعة</div><button class="btn" data-act="miststart" style="margin-top:10px">اختبرني في أخطائي</button></div>'
+  +'<div class="card">'+L2.map(function(x){
+    var q=x.q;
+    return '<div style="padding:10px 0;border-bottom:1px solid var(--line)"><div style="font-weight:700">'+esc(q.q)+'</div>'
+     +'<div class="muted" style="margin-top:4px">الصح: <b style="color:var(--ok)" dir="ltr">'+esc(q.o[q.a])+'</b> · '+x.lv+' · '+esc(x.t)+'</div>'
+     +'<div class="exp">'+esc(q.e)+'</div></div>';
+   }).join("")+'</div>'
+  +'<button class="btn alt" data-act="mistclear">امسح الدفتر</button>';
+}
+function mistQuizView(){
+ if(!MQ.list||!MQ.list.length)return mistView();
+ if(MQ.i>=MQ.list.length){
+  return '<header class="top"><div class="brand"><button class="ib" data-act="go" data-arg="home">→</button><div><b>مراجعة الأخطاء</b></div></div></header>'
+   +'<div class="card center"><h2 style="font-size:32px;margin:6px 0">'+MQ.ok+' من '+MQ.list.length+'</h2><div class="muted">خلصت مراجعة الأخطاء</div>'
+   +'<div class="sep"></div><button class="btn" data-act="go" data-arg="mist">رجوع للدفتر</button></div>';
+ }
+ var x=MQ.list[MQ.i],q=x.q;
+ return '<header class="top"><div class="brand"><button class="ib" data-act="go" data-arg="mist">→</button><div><b>مراجعة الأخطاء</b><small>سؤال '+(MQ.i+1)+' من '+MQ.list.length+'</small></div></div></header>'
+  +'<div class="card"><h2>'+esc(q.q)+'</h2>'
+  +q.o.map(function(o,k){var cls="qopt";if(MQ.ans){if(k===q.a)cls+=" ok";else if(k===MQ.pick)cls+=" no";}else if(k===MQ.pick)cls+=" sel";
+    return '<button class="'+cls+'" data-act="mistpick" data-arg="'+k+'">'+esc(o)+'</button>'}).join("")
+  +(MQ.ans?'<div class="exp">'+esc(q.e)+'</div>':'')+'</div>'
+  +(MQ.ans?'<button class="btn" data-act="mistnext">'+(MQ.i+1<MQ.list.length?"السؤال اللي بعده ›":"شوف النتيجة ›")+'</button>':'');
 }
 var RD={tr:false,ans:{}};
 function readsView(){
@@ -394,6 +429,8 @@ function render(){
  else if(V.n==="verbs")h=verbsView();
  else if(V.n==="reads")h=readsView();
  else if(V.n==="read")h=readView();
+ else if(V.n==="mist")h=mistView();
+ else if(V.n==="mistquiz")h=mistQuizView();
  else h=home();
  app.innerHTML='<div class="tricolore"></div>'+h+(V.n==="lesson"?"":nav());
  document.body.className=S.set.dark?"dark":"";
@@ -420,6 +457,10 @@ app.addEventListener("click",function(e){
  else if(act==="dark"){S.set.dark=!S.set.dark;save();render()}
  else if(act==="rate"){S.set.rate=+a;save();render()}
  else if(act==="restart"){if(L)startLesson(L.les.id)}
+ else if(act==="miststart"){MQ={list:mistList(),i:0,pick:-1,ans:false,ok:0};go("mistquiz")}
+ else if(act==="mistpick"){if(MQ.ans)return;MQ.pick=+a;MQ.ans=true;if(MQ.list[MQ.i].q.a===+a){MQ.ok++;addXp(3);delete S.miss[MQ.list[MQ.i].q.q];save()}render();}
+ else if(act==="mistnext"){MQ.i++;MQ.pick=-1;MQ.ans=false;render()}
+ else if(act==="mistclear"){S.miss={};save();render()}
  else if(act==="read"){RD={tr:false,ans:{}};go("read",a)}
  else if(act==="readtr"){RD.tr=!RD.tr;render()}
  else if(act==="readpick"){var p2=a.split(":"),qi=+p2[0],ki=+p2[1];if(RD.ans[qi]!==undefined)return;RD.ans[qi]=ki;var rr=(window.READS||[]).filter(function(x){return x.id===V.a})[0];if(rr&&rr.q[qi].a===ki)addXp(3);render();}
