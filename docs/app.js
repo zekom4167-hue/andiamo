@@ -6,7 +6,7 @@ function q(s,r){return (r||document).querySelector(s)}
 function order(n){var a=[];for(var i=0;i<n;i++)a.push(i);for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=a[i];a[i]=a[j];a[j]=t}return a}
 function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
 
-function mix(s){return String(s==null?"":s).replace(/[\u00AB\u201C"]?[A-Za-z\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u00FF][A-Za-z\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u00FF0-9\u2019'".,;:!?\u00AB\u00BB()\/\- ]*/g,function(m){var c=m.replace(/\s+$/,""),t=m.slice(c.length);return "\u2066"+c+"\u2069"+t})}var IC={
+function mix(s){return String(s==null?"":s).replace(/[\u00AB\u201C"]?[A-Za-z\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u00FF][A-Za-z\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u00FF0-9\u2019'".,;:!?\u00AB\u00BB()\/\-\u2192+=<>% ]*/g,function(m){var c=m.replace(/\s+$/,""),t=m.slice(c.length);return "\u2066"+c+"\u2069"+t})}var IC={
  home:'<path d="M3.5 11 12 3.5 20.5 11v9.5h-17z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>',
  book:'<path d="M4 4.5h6v15H4zM14 4.5h6v15h-6z" fill="none" stroke="currentColor" stroke-width="1.7"/>',
  rev:'<path d="M20 12a8 8 0 1 1-2.4-5.7M20.5 4.5v5h-5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>',
@@ -181,7 +181,7 @@ function lesson(){
  }else if(s===1){
   var g=l.g||{t:"",b:"",l:[],n:""};
   body='<div class="card"><h2>'+esc(g.t)+'</h2><p>'+esc(mix(g.b))+'</p><div class="gram"><ul>'
-   +(g.l||[]).map(function(x){return '<li>'+esc(mix(x))+'</li>'}).join("")+'</ul></div>'
+   +(g.l||[]).map(function(x){var z=String(x),k=z.indexOf(" \u2014 ");if(k>0){return '<li><span class="it" dir="ltr" style="display:block;font-size:14px">'+esc(z.slice(0,k))+'</span><span class="muted">'+esc(z.slice(k+3))+'</span></li>'}return '<li dir="auto">'+esc(mix(z))+'</li>'}).join("")+'</ul></div>'
    +(g.n?'<p class="muted" style="margin-top:10px">'+esc(mix(g.n))+'</p>':'')+'</div>'
    +'<button class="btn" data-act="next">الحوار ›</button>';
  }else if(s===2){
