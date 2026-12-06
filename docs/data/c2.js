@@ -1,6 +1,6 @@
 window.DATA=window.DATA||[];
 window.DATA.push({id:"C2",name:"الإتقان",it:"Padronanza",color:"#6B4C9A",
-desc:"الفروق الدقيقة، التلازمات اللفظية، والحجّة الأكاديمية والبلاغة.",
+desc:"الفروق الدقيقة، التلازمات اللفظية، الحجّة الأكاديمية والبلاغة، والتعبيرات الاصطلاحية.",
 lessons:[
 {id:"c2-1",t:"الفروق الدقيقة والتلازمات اللفظية",it:"Sfumature lessicali e collocazioni",
 v:[["cogliere","يقتنص / يدرك"],["conseguire","يحقّق"],["perseguire","يسعى إلى"],["salvaguardare","يصون"],["ravvisare","يتبيّن"],["dirimere","يحسم"],["avallare","يؤيّد"],["porre rimedio","يعالج / يصلح"],["innescare","يحرّض على"],["vanificare","يُبطل"],["enucleare","يستخلص"],["il nesso","الرابط"]],
