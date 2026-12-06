@@ -128,6 +128,7 @@ function home(){
  +'<div class="card"><div class="row"><div class="grow"><h3 style="margin:0">مش عارف تبدأ منين؟</h3><div class="muted">12 سؤال يحدّدوا مستواك في دقيقتين</div></div><button class="ib" data-act="go" data-arg="place">اختبر نفسك</button></div></div>'
  +'<div class="row" style="margin:12px 0"><button class="btn alt" data-act="go" data-arg="dict" style="flex:1">القاموس</button><button class="btn alt" data-act="go" data-arg="listen" style="flex:1">السماع</button><button class="btn alt" data-act="go" data-arg="review" style="flex:1">المراجعة</button></div>'
  +'<div class="row" style="margin:12px 0"><button class="btn alt" data-act="go" data-arg="verbs" style="flex:1">تصريف الأفعال</button><button class="btn alt" data-act="go" data-arg="reads" style="flex:1">القراءات</button></div>'
+ +'<div class="row" style="margin:12px 0"><button class="btn alt" data-act="go" data-arg="phrase" style="flex:1">عبارات السفر</button></div>'
  +'<div class="card"><h2>المستويات</h2>'+LV.map(lvlRow).join("")+'</div>'
  +'<div class="foot">أنديامو v'+VER+' · تعليم الإيطالية بالعربي</div>';
 }
@@ -313,6 +314,15 @@ function mistQuizView(){
   +(MQ.ans?'<div class="exp">'+esc(q.e)+'</div>':'')+'</div>'
   +(MQ.ans?'<button class="btn" data-act="mistnext">'+(MQ.i+1<MQ.list.length?"السؤال اللي بعده ›":"شوف النتيجة ›")+'</button>':'');
 }
+var PH=0;
+function phraseView(){
+ var P=window.PHRASES||[],c=P[PH]||P[0];
+ return '<header class="top"><div class="brand"><button class="ib" data-act="go" data-arg="home">→</button><div><b>عبارات السفر</b><small>'+P.length+' أقسام · '+(P.reduce(function(a,x){return a+x.items.length},0))+' عبارة</small></div></div></header>'
+  +'<div class="tabs" style="flex-wrap:wrap">'+P.map(function(x,i){return '<span class="'+(i===PH?"on":"")+'" data-act="phcat" data-arg="'+i+'" style="flex:0 0 auto;padding:8px 12px">'+esc(x.c)+'</span>'}).join("")+'</div>'
+  +'<div class="card">'+c.items.map(function(it){
+    return '<div class="vocab"><div class="w it">'+esc(it[0])+'</div><div class="m">'+esc(it[1])+'</div>'+'<button class="ib" data-act="play" data-arg="'+esc(it[0])+'">'+ic("snd",16)+'</button></div>';
+   }).join("")+'</div>';
+}
 var RD={tr:false,ans:{}};
 function readsView(){
  var R=window.READS||[];
@@ -461,6 +471,7 @@ function render(){
  else if(V.n==="verbs")h=verbsView();
  else if(V.n==="reads")h=readsView();
  else if(V.n==="read")h=readView();
+ else if(V.n==="phrase")h=phraseView();
  else if(V.n==="mist")h=mistView();
  else if(V.n==="mistquiz")h=mistQuizView();
  else h=home();
@@ -489,6 +500,7 @@ app.addEventListener("click",function(e){
  else if(act==="dark"){S.set.dark=!S.set.dark;save();render()}
  else if(act==="rate"){S.set.rate=+a;save();render()}
  else if(act==="restart"){if(L)startLesson(L.les.id)}
+ else if(act==="phcat"){PH=+a;render()}
  else if(act==="miststart"){MQ={list:mistList(),i:0,pick:-1,ans:false,ok:0};go("mistquiz")}
  else if(act==="mistpick"){if(MQ.ans)return;MQ.pick=+a;MQ.ans=true;if(MQ.list[MQ.i].q.a===+a){MQ.ok++;addXp(3);delete S.miss[MQ.list[MQ.i].q.q];save()}render();}
  else if(act==="mistnext"){MQ.i++;MQ.pick=-1;MQ.ans=false;render()}
