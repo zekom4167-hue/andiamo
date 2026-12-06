@@ -332,7 +332,7 @@ function examView(){
   S.exam=S.exam||{};S.exam[EX.lv]=Math.max(S.exam[EX.lv]||0,pct);save();
   return '<header class="top"><div class="brand"><button class="ib" data-act="go" data-arg="level:'+EX.lv+'">→</button><div><b>امتحان '+EX.lv+'</b></div></div></header>'
    +'<div class="card center"><h2 style="font-size:34px;margin:6px 0">'+pct+'%</h2><div class="muted">'+EX.ok+' من '+EX.qs.length+' صح</div>'
-   +'<p style="margin-top:12px">'+(pass?"نجحت ✅ — مستواك "+EX.lv+" ثابت.":"محتاج 70% للنجاح. راجع الدروس وجرّب تاني.")+'</p>'
+   +'<p style="margin-top:12px">'+(pass?"نجحت — مستواك "+EX.lv+" ثابت.":"محتاج 70% للنجاح. راجع الدروس وجرّب تاني.")+'</p>'
    +'<div class="sep"></div><button class="btn" data-act="examretry">أعد الامتحان</button><div style="height:8px"></div>'
    +'<button class="btn alt" data-act="go" data-arg="level:'+EX.lv+'">رجوع للمستوى</button></div>';
  }
