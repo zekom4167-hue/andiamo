@@ -1,0 +1,283 @@
+(function(){
+"use strict";
+var LV=window.DATA||[], VER=window.APPV||"1.0", LS="andiamo.v1";
+var app=document.getElementById("app");
+function q(s,r){return (r||document).querySelector(s)}
+function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+var IC={
+ home:'<path d="M3.5 11 12 3.5 20.5 11v9.5h-17z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>',
+ book:'<path d="M4 4.5h6v15H4zM14 4.5h6v15h-6z" fill="none" stroke="currentColor" stroke-width="1.7"/>',
+ rev:'<path d="M20 12a8 8 0 1 1-2.4-5.7M20.5 4.5v5h-5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>',
+ user:'<circle cx="12" cy="8.2" r="3.5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M4.8 20c1.5-3.5 4-5 7.2-5s5.7 1.5 7.2 5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>',
+ snd:'<path d="M4 9.5h3.2L12 5.5v13L7.2 14.5H4z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M15.5 9c1.1 1.6 1.1 4.4 0 6M18 6.5c2 2.9 2 8.1 0 11" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>',
+ play:'<path d="M8 5.5 18 12 8 18.5z" fill="currentColor"/>'
+};
+function ic(n,sz){return '<svg width="'+(sz||20)+'" height="'+(sz||20)+'" viewBox="0 0 24 24" aria-hidden="true" style="display:block;margin:auto">'+(IC[n]||"")+'</svg>'}
+
+/* ---------- state ---------- */
+var S;
+function load(){try{S=JSON.parse(localStorage.getItem(LS))}catch(e){}
+ S=S||{};S.xp=S.xp||0;S.streak=S.streak||0;S.last=S.last||"";
+ S.done=S.done||{};S.srs=S.srs||{};S.daily=S.daily||{};S.miss=S.miss||{};
+ S.set=S.set||{dark:false,rate:1};}
+function save(){try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
+function today(){var d=new Date();return d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2)}
+function dayNum(s){var p=s.split("-");return Math.floor(Date.UTC(+p[0],+p[1]-1,+p[2])/864e5)}
+function touch(){var t=today();if(S.last!==t){if(S.last&&dayNum(t)-dayNum(S.last)===1)S.streak++;else S.streak=1;S.last=t}save()}
+function addXp(n){S.xp+=n;var t=today();S.daily[t]=(S.daily[t]||0)+n;touch()}
+load();
+
+var LESSONS=[],WORD={},LMAP={};
+LV.forEach(function(l){
+  (l.lessons||[]).forEach(function(x){
+    x.lv=l.id; LESSONS.push(x); LMAP[x.id]=x;
+    (x.v||[]).forEach(function(w){
+      if(!WORD[w[0]]) WORD[w[0]]={it:w[0],ar:w[1],lv:l.id,l:x.id};
+    });
+  });
+});
+function lvById(id){return LV.filter(function(l){return l.id===id})[0]}
+function lvDone(l){return l.lessons.filter(function(x){return S.done[x.id]}).length}
+function totalDone(){return LESSONS.filter(function(x){return S.done[x.id]}).length}
+function nextLesson(){for(var i=0;i<LESSONS.length;i++){if(!S.done[LESSONS[i].id])return LESSONS[i]}return LESSONS[LESSONS.length-1]}
+var INT=[0,1,3,7,16,35];
+function dueWords(){var d=dayNum(today());return Object.keys(S.srs).filter(function(k){return S.srs[k].due<=d&&WORD[k]})}
+function srsAdd(w){if(!S.srs[w])S.srs[w]={box:0,due:dayNum(today())+1};}
+function srsGrade(w,ok){var s=S.srs[w]||(S.srs[w]={box:0,due:0});s.box=ok?Math.min(s.box+1,INT.length-1):0;s.due=dayNum(today())+Math.max(INT[s.box],1);save()}
+
+/* ---------- speech ---------- */
+var CB={},cbN=0;
+window.__ttsDone=function(id){var f=CB[id];if(f){delete CB[id];f()}};
+function speak(text,rate,done){
+ rate=rate||S.set.rate||1;
+ try{
+  if(window.AndroidTTS){var id=++cbN;if(done)CB[id]=done;window.AndroidTTS.speak(text,rate,id);return}
+  if(window.speechSynthesis){speechSynthesis.cancel();
+   var u=new SpeechSynthesisUtterance(text);u.lang="it-IT";u.rate=Math.max(.5,Math.min(1.3,rate));
+   var vs=(speechSynthesis.getVoices()||[]).filter(function(v){return /^it/i.test(v.lang)});
+   if(vs[0])u.voice=vs[0];
+   if(done){u.onend=done;u.onerror=function(){setTimeout(done,250)}}
+   speechSynthesis.speak(u);return}
+ }catch(e){}
+ if(done)setTimeout(done,350);
+}
+function playSeq(lines,i){
+ if(i>=lines.length)return;
+ speak(lines[i][1],1,function(){setTimeout(function(){playSeq(lines,i+1)},200)});
+}
+
+/* ---------- views ---------- */
+var V={n:"home",a:null}, RV={show:false}, L=null;
+
+function go(n,a){V={n:n,a:a};RV.show=false;render();try{window.scrollTo(0,0)}catch(e){}}
+
+function ring(p){
+ var r=32,c=2*Math.PI*r,off=c*(1-p/100);
+ return '<div class="ring"><svg width="76" height="76"><circle cx="38" cy="38" r="'+r+'" fill="none" stroke="var(--line)" stroke-width="7"/>'
+ +'<circle cx="38" cy="38" r="'+r+'" fill="none" stroke="var(--green)" stroke-width="7" stroke-linecap="round" stroke-dasharray="'+c.toFixed(1)+'" stroke-dashoffset="'+off.toFixed(1)+'"/></svg><div class="pct">'+p+'%</div></div>';
+}
+function nav(){
+ var items=[["home","home","الرئيسية"],["levels","book","المستويات"],["review","rev","المراجعة"],["me","user","أنا"]];
+ return '<nav>'+items.map(function(i){return '<div class="'+(V.n===i[0]?"on":"")+'" data-act="go" data-arg="'+i[0]+'"><b>'+ic(i[1],21)+'</b>'+i[2]+'</div>'}).join("")+'</nav>';
+}
+function dailyWord(){
+ var ks=Object.keys(WORD);if(!ks.length)return null;
+ var nd=nextLesson(),pref=ks.filter(function(k){return WORD[k].lv===nd.lv});
+ var pool=pref.length>3?pref:ks;
+ return pool[dayNum(today())%pool.length];
+}
+function wordCard(w){
+ if(!w)return "";
+ var it=WORD[w];
+ return '<div class="card"><div class="muted">كلمة اليوم</div><div class="wd"><div class="grow"><div class="big it">'+esc(w)+'</div><div class="muted">'+esc(it.ar)+' · '+it.lv+'</div></div>'
+ +'<button class="ib" data-act="play" data-arg="'+esc(w)+'">'+ic("snd",18)+'</button></div></div>';
+}
+function lvlRow(l){
+ var d=lvDone(l),p=l.lessons.length?Math.round(100*d/l.lessons.length):0;
+ return '<div class="lvl" data-act="level" data-arg="'+l.id+'"><div class="badge" style="background:'+l.color+'">'+l.id+'</div>'
+ +'<div class="grow"><div class="nm">'+esc(l.name)+' <span class="muted it" style="font-size:12px">'+esc(l.it)+'</span></div>'
+ +'<div class="sub">'+d+' / '+l.lessons.length+' دروس</div><div class="bar"><i style="width:'+p+'%;background:'+l.color+'"></i></div></div></div>';
+}
+function home(){
+ var nd=nextLesson(),done=totalDone(),p=Math.round(100*done/LESSONS.length);
+ return '<header class="top"><div class="brand"><span class="mark">A</span><div><b>أنديامو</b><small>إيطالي من الصفر للاحتراف</small></div></div>'
+ +'<button class="ver" data-act="go" data-arg="changes">v'+VER+'</button></header>'
+ +'<div class="card"><div class="row">'+ring(p)+'<div class="grow"><h2 style="margin:0">أهلاً بيك</h2>'
+ +'<div class="muted">خلصت '+done+' من '+LESSONS.length+' درس</div>'
+ +'<div class="muted">المستوى الحالي: '+nd.lv+'</div></div></div><div class="sep"></div>'
+ +'<button class="btn" data-act="lesson" data-arg="'+nd.id+'">'+(done?"كمّل: ":"ابدأ: ")+esc(nd.t)+'</button></div>'
+ +'<div class="stats"><div class="stat"><b>'+(S.streak||0)+'</b><span>يوم متتابع</span></div>'
+ +'<div class="stat"><b>'+S.xp+'</b><span>نقطة</span></div>'
+ +'<div class="stat"><b>'+Object.keys(S.srs).length+'</b><span>كلمة للمراجعة</span></div></div>'
+ +wordCard(dailyWord())
+ +'<div class="card"><h2>المستويات</h2>'+LV.map(lvlRow).join("")+'</div>'
+ +'<div class="foot">أنديامو v'+VER+' · تعليم الإيطالية بالعربي</div>';
+}
+function levels(){
+ return '<header class="top"><div class="brand"><span class="mark">A</span><div><b>المستويات</b><small>من A1 للإتقان C2</small></div></div></header>'
+ +'<div class="card"><p class="muted" style="margin:0">المنهج مبني على الإطار الأوروبي المرجعي (CEFR): كل مستوى فيه دروس مفردات وقاعدة وحوار وتمرين، ومحتوى المستويات الأعلى بيبني على اللي قبله.</p></div>'
+ +'<div class="card">'+LV.map(lvlRow).join("")+'</div>';
+}
+function level(id){
+ var l=lvById(id);if(!l)return home();
+ var d=lvDone(l);
+ return '<header class="top"><div class="brand"><button class="ib" data-act="go" data-arg="levels">→</button><div><b>'+l.id+' · '+esc(l.name)+'</b><small class="it">'+esc(l.it)+'</small></div></div></header>'
+ +'<div class="card"><p style="margin:0">'+esc(l.desc)+'</p><div class="muted" style="margin-top:8px">'+d+' / '+l.lessons.length+' دروس مكتملة</div></div>'
+ +'<div class="card">'+l.lessons.map(function(x){
+   var dn=!!S.done[x.id];
+   return '<div class="les '+(dn?"done":"")+'" data-act="lesson" data-arg="'+x.id+'"><div class="dot">'+(dn?"✓":"▶")+'</div><div class="grow"><div class="t">'+esc(x.t)+'</div><div class="e it">'+esc(x.it)+'</div></div></div>';
+ }).join("")+'</div>';
+}
+function startLesson(id){
+ var les=LMAP[id];if(!les)return;
+ L={les:les,step:0,qi:0,correct:0,picked:-1,answered:false,opts:null};
+ V={n:"lesson",a:id};render();try{window.scrollTo(0,0)}catch(e){}
+}
+function lesson(){
+ if(!L)return home();
+ var l=L.les,s=L.step,steps=["المفردات","القاعدة","الحوار","تمرين"],body="";
+ var head='<header class="top"><div class="brand"><button class="ib" data-act="back">→</button><div><b style="font-size:15px">'+esc(l.t)+'</b><small class="it">'+esc(l.it)+'</small></div></div>'
+  +'<button class="ver" data-act="go" data-arg="level:'+l.lv+'">إغلاق</button></header>';
+ var tabs='<div class="tabs">'+steps.map(function(t,i){return '<span class="'+(i===s?"on":"")+'">'+t+'</span>'}).join("")+'</div>';
+ if(s===0){
+  body='<div class="card"><h2>'+esc(l.t)+'</h2><div class="muted">'+l.v.length+' كلمة · اضغط زر الصوت تسمع النطق</div><div class="sep"></div>'
+   +l.v.map(function(w){return '<div class="vocab"><div class="w it">'+esc(w[0])+'</div><div class="m">'+esc(w[1])+'</div><button class="ib" data-act="play" data-arg="'+esc(w[0])+'">'+ic("snd",18)+'</button></div>'}).join("")
+   +'</div><button class="btn" data-act="next">القاعدة ›</button>';
+ }else if(s===1){
+  var g=l.g||{t:"",b:"",l:[],n:""};
+  body='<div class="card"><h2>'+esc(g.t)+'</h2><p>'+esc(g.b)+'</p><div class="gram"><ul>'
+   +(g.l||[]).map(function(x){return '<li>'+esc(x)+'</li>'}).join("")+'</ul></div>'
+   +(g.n?'<p class="muted" style="margin-top:10px">'+esc(g.n)+'</p>':'')+'</div>'
+   +'<button class="btn" data-act="next">الحوار ›</button>';
+ }else if(s===2){
+  body='<div class="card"><h2>حوار: '+esc(l.it)+'</h2><button class="btn alt" data-act="playall">▶ اسمع الحوار كله</button><div class="sep"></div>'
+   +(l.d||[]).map(function(x,i){return '<div class="dlg"><div class="who">'+esc(x[0])+'</div><div class="say"><div class="it">'+esc(x[1])+'</div><div class="ar">'+esc(x[2])+'</div></div><button class="ib" data-act="play" data-arg="'+esc(x[1])+'">'+ic("snd",18)+'</button></div>'}).join("")
+   +'</div><button class="btn" data-act="next">التمرين ›</button>';
+ }else if(s===3){
+  var qs=l.q||[],cur=qs[L.qi];
+  if(!cur){body='<div class="card">لا يوجد تمرين.</div>';}
+  else{
+   if(!L.opts){
+    var idx=cur.o.map(function(_,i){return i});
+    for(var i=idx.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=idx[i];idx[i]=idx[j];idx[j]=t}
+    L.opts=idx;
+   }
+   body='<div class="card"><div class="muted">سؤال '+(L.qi+1)+' من '+qs.length+' · صح '+L.correct+'</div>'
+    +'<h2 style="margin-top:6px">'+esc(cur.q)+'</h2>'
+    +L.opts.map(function(oi,k){
+      var cls="qopt";
+      if(L.answered){ if(oi===cur.a)cls+=" ok"; else if(k===L.picked)cls+=" no"; }
+      else if(k===L.picked)cls+=" sel";
+      return '<button class="'+cls+'" data-act="pick" data-arg="'+k+'">'+esc(cur.o[oi])+'</button>';
+    }).join("")
+    +(L.answered?'<div class="exp">'+esc(cur.e)+'</div>':'')
+    +'</div>'
+    +(L.answered?'<button class="btn" data-act="next">'+(L.qi+1<qs.length?"السؤال اللي بعده ›":"شوف النتيجة ›")+'</button>':'');
+  }
+ }else{
+  var tot=(l.q||[]).length,pctq=tot?Math.round(100*L.correct/tot):100;
+  body='<div class="card center"><h2 style="font-size:34px;margin:6px 0">'+pctq+'%</h2><div class="muted">نتيجة التمرين</div>'
+   +'<p class="muted">'+L.correct+' من '+tot+' صح</p>'
+   +'<p>اتعلمت '+l.v.length+' كلمة جديدة من '+esc(l.it)+'</p>'
+   +'<div class="sep"></div>'
+   +'<button class="btn" data-act="go" data-arg="home">رجوع للرئيسية</button>'
+   +'<div style="height:8px"></div>'
+   +'<button class="btn alt" data-act="restart">أعد الدرس</button></div>';
+ }
+ return head+tabs+body;
+}
+function nextStep(){
+ if(!L)return;
+ if(L.step===3){
+  var qs=L.les.q||[];
+  if(L.qi+1<qs.length){L.qi++;L.picked=-1;L.answered=false;L.opts=null;}
+  else{
+   var tot=qs.length,pctq=tot?Math.round(100*L.correct/tot):100;
+   L.step=4;
+   if(!S.done[L.les.id]){S.done[L.les.id]=1;addXp(10+L.correct*3);(L.les.v||[]).forEach(function(w){srsAdd(w[0])});save()}
+  }
+ }else L.step++;
+ render();try{window.scrollTo(0,0)}catch(e){}
+}
+function pick(k){
+ if(!L||L.answered)return;
+ var cur=L.les.q[L.qi];
+ L.picked=k;L.answered=true;
+ if(L.opts[k]===cur.a){L.correct++;addXp(2)}
+ else{S.miss[cur.q]=1;save()}
+ render();
+}
+function review(){
+ var due=dueWords();
+ var head='<header class="top"><div class="brand"><span class="mark" style="background:var(--terra)">'+ic("rev",22)+'</span><div><b>المراجعة</b><small>تكرار متباعد للكلمات</small></div></div></header>';
+ if(!due.length){
+  return head+'<div class="card center"><div style="color:var(--green)">'+ic("rev",40)+'</div><h2>مفيش كلمات مستحقة</h2>'
+  +'<p class="muted">الكلمات اللي بتتعلمها بترجع لك في مواعيد محسوبة: بكرة، بعد 3 أيام، بعد أسبوع…</p>'
+  +'<button class="btn" data-act="go" data-arg="levels">اختار مستوى وابدأ</button></div>';
+ }
+ var w=due[0],it=WORD[w];
+ return head+'<div class="card center"><div class="muted">باقي '+due.length+' كلمة</div>'
+  +'<div class="it" style="font-size:34px;margin:18px 0">'+esc(w)+'</div>'
+  +(RV.show?'<div class="big" style="font-size:20px">'+esc(it.ar)+'</div><div class="muted">'+it.lv+'</div>':'<button class="btn alt" data-act="reveal">اعرض المعنى</button>')
+  +'<div class="row" style="justify-content:center;margin-top:14px"><button class="ib" data-act="play" data-arg="'+esc(w)+'">'+ic("snd",18)+' اسمع</button></div></div>'
+  +(RV.show?'<div class="row"><button class="btn" data-act="grade" data-arg="1">عرفتها ✓</button><button class="btn alt" data-act="grade" data-arg="0">صعبة ↻</button></div>':'');
+}
+function me(){
+ var p=Math.round(100*totalDone()/LESSONS.length);
+ return '<header class="top"><div class="brand"><span class="mark" style="background:var(--terra)">'+ic("user",22)+'</span><div><b>أنا</b><small>تقدمك وإعداداتك</small></div></div></header>'
+ +'<div class="card"><div class="row">'+ring(p)+'<div class="grow"><div class="big" style="font-size:20px">'+S.xp+' نقطة</div><div class="muted">'+totalDone()+' درس مكتمل · '+(S.streak||0)+' يوم متتابع</div></div></div></div>'
+ +'<div class="card"><h2>الإعدادات</h2>'
+ +'<div class="row"><div class="grow">الوضع الليلي</div><button class="ib" data-act="dark">'+(S.set.dark?"مفعّل":"مقفول")+'</button></div><div class="sep"></div>'
+ +'<div class="row"><div class="grow">سرعة النطق</div>'
+ +[0.7,1,1.2].map(function(r){return '<button class="ib" data-act="rate" data-arg="'+r+'" style="'+(S.set.rate===r?"border-color:var(--green);font-weight:700":"")+'">'+r+'×</button>'}).join(" ")+'</div>'
+ +'</div>'
+ +'<div class="card"><h2>عن التطبيق</h2><p class="muted">أنديامو — كورس إيطالي كامل بالعربي من A1 للإتقان C2. يعمل بدون إنترنت بعد أول فتح، والنطق بيستخدم صوت الجهاز الإيطالي.</p>'
+ +'<p class="muted">المالك والمطوّر: محمد ماجد</p>'
+ +'<button class="btn alt" data-act="go" data-arg="changes">سجل التحديثات (v'+VER+')</button></div>'
+ +'<div class="card"><button class="btn alt" data-act="reset">مسح كل التقدّم</button></div>';
+}
+function changes(){
+ var CH=window.CHANGES||[];
+ return '<header class="top"><div class="brand"><button class="ib" data-act="go" data-arg="home">→</button><div><b>سجل التحديثات</b><small>v'+VER+'</small></div></div></header>'
+ +'<div class="card">'+CH.map(function(c){return '<div class="chg"><b>v'+esc(c[0])+'</b><div>'+esc(c[1])+'</div></div>'}).join("")+'</div>';
+}
+
+function render(){
+ var h="";
+ if(V.n==="home")h=home();
+ else if(V.n==="levels")h=levels();
+ else if(V.n==="level")h=level(V.a);
+ else if(V.n==="lesson")h=lesson();
+ else if(V.n==="review")h=review();
+ else if(V.n==="me")h=me();
+ else if(V.n==="changes")h=changes();
+ else h=home();
+ app.innerHTML='<div class="tricolore"></div>'+h+(V.n==="lesson"?"":nav());
+ document.body.className=S.set.dark?"dark":"";
+}
+
+/* ---------- events ---------- */
+app.addEventListener("click",function(e){
+ var el=e.target.closest("[data-act]");if(!el)return;
+ var act=el.getAttribute("data-act"),a=el.getAttribute("data-arg")||"";
+ if(act==="go"){
+  if(a.indexOf("level:")===0){go("level",a.slice(6));return}
+  if(a==="review")RV.show=false;
+  go(a);
+ }
+ else if(act==="level")go("level",a);
+ else if(act==="lesson")startLesson(a);
+ else if(act==="back"){RV.show=false;go("home")}
+ else if(act==="play")speak(a,1);
+ else if(act==="playall"){if(L&&L.les.d)playSeq(L.les.d,0)}
+ else if(act==="next")nextStep();
+ else if(act==="pick")pick(+a);
+ else if(act==="reveal"){RV.show=true;render()}
+ else if(act==="grade"){var w=dueWords()[0];if(w){srsGrade(w,a==="1");addXp(1)}RV.show=false;render()}
+ else if(act==="dark"){S.set.dark=!S.set.dark;save();render()}
+ else if(act==="rate"){S.set.rate=+a;save();render()}
+ else if(act==="restart"){if(L)startLesson(L.les.id)}
+ else if(act==="reset"){if(confirm("هتمسح كل تقدمك. متأكد؟")){try{localStorage.removeItem(LS)}catch(e){}load();go("home")}}
+});
+render();
+})();
