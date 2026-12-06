@@ -3,7 +3,7 @@
 set -e
 SDK=$HOME/sdk; BT=$SDK/build-tools/33.0.2; AJ=$SDK/platforms/android-33/android.jar
 cd "$(dirname "$0")"; rm -rf out && mkdir -p out/classes out/dex out/assets
-cp -r ../docs out/assets/web; rm -rf out/assets/web/download out/assets/web/sw.js
+cp -r ../docs out/assets/web; rm -rf out/assets/web/download out/assets/web/sw.js out/assets/web/video
 $BT/aapt2 compile --dir res -o out/res.zip
 $BT/aapt2 link -o out/base.apk -I $AJ --manifest AndroidManifest.xml --min-sdk-version 21 --target-sdk-version 33 --version-code $1 --version-name $2 -A out/assets out/res.zip
 javac --release 8 -cp $AJ -d out/classes src/com/andiamo/italiano/*.java 2>&1 | grep -v "warning" || true
