@@ -25,9 +25,10 @@ function load(){try{S=JSON.parse(localStorage.getItem(LS))}catch(e){}
 function save(){try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
 function today(){var d=new Date();return d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2)}
 function dayNum(s){var p=s.split("-");return Math.floor(Date.UTC(+p[0],+p[1]-1,+p[2])/864e5)}
-function touch(){var t=today();if(S.last!==t){if(S.last&&dayNum(t)-dayNum(S.last)===1)S.streak++;else S.streak=1;S.last=t}save()}
+function touch(){var t=today();if(S.last!==t){if(S.last&&dayNum(t)-dayNum(S.last)===1)S.streak++;else S.streak=1;S.last=t}S.longest=Math.max(S.longest||0,S.streak||0);save()}
 function addXp(n){S.xp+=n;var t=today();S.daily[t]=(S.daily[t]||0)+n;if(S.daily[t]>=(S.set.goal||20)&&S.goalDay!==t){S.goalDay=t;S.xp+=5}touch()}
-function rec(ok){S.ans=S.ans||{ok:0,all:0};S.ans.all++;if(ok)S.ans.ok++;save()}
+function rec(ok){S.ans=S.ans||{ok:0,all:0};S.ans.all++;if(ok)S.ans.ok++;
+ var dd=today();S.dans=S.dans||{};var dx=S.dans[dd]||(S.dans[dd]={ok:0,all:0});dx.all++;if(ok)dx.ok++;save()}
 load();
 
 (window.EXTRA||[]).forEach(function(e){LV.forEach(function(l){if(l.id===e.lv){(e.lessons||[]).forEach(function(x){l.lessons.push(x)})}})});
@@ -280,35 +281,51 @@ function lastDays(n){
  }
  return out;
 }
+var PG={r:7};
+function pgStats(){
+ var days=lastDays(PG.r),mx=0,sum=0,act=0,best=0,bk="";
+ days.forEach(function(d){if(d.xp>mx)mx=d.xp;sum+=d.xp;if(d.xp>0)act++;if(d.xp>best){best=d.xp;bk=d.k}});
+ if(mx<1)mx=1;
+ var ok=0,all=0;
+ days.forEach(function(d){var x=(S.dans||{})[d.k];if(x){ok+=x.ok;all+=x.all}});
+ return {days:days,mx:mx,sum:sum,act:act,best:best,bk:bk,ok:ok,all:all,acc:all?Math.round(100*ok/all):null};
+}
 function progressView(){
  var p=Math.round(100*totalDone()/LESSONS.length);
- var head='<header class="top"><div class="brand"><button class="ib" data-act="go" data-arg="me">\u2192</button><div><b>\u062a\u0642\u062f\u0651\u0645\u064a \u0628\u0627\u0644\u062a\u0641\u0635\u064a\u0644</b><small>\u0643\u0644 \u0623\u0631\u0642\u0627\u0645\u0643 \u0641\u064a \u0645\u0643\u0627\u0646 \u0648\u0627\u062d\u062f</small></div></div></header>';
+ var head='<header class="top"><div class="brand"><button class="ib" data-act="go" data-arg="me">→</button><div><b>تقدّمي بالتفصيل</b><small>كل أرقامك في مكان واحد</small></div></div></header>';
  var wc=Object.keys(S.srs).length,due=dueWords().length;
  var mastered=Object.keys(S.srs).filter(function(k){return (S.srs[k].box||0)>=3}).length;
- var days=lastDays(7),mx=0,wk=0;
- days.forEach(function(d){if(d.xp>mx)mx=d.xp;wk+=d.xp});if(mx<1)mx=1;
- var bars=days.map(function(d){
-  var hh=d.xp?Math.max(4,Math.round(50*d.xp/mx)):2;
+ var st=pgStats(),n=PG.r,avg=st.act?Math.round(st.sum/st.act):0;
+ var bars=st.days.map(function(d){
+  var hh=d.xp?Math.max(4,Math.round(50*d.xp/st.mx)):2;
+  var lab=(n===7?d.w:"");
   return '<div style="flex:1;text-align:center"><div style="height:52px;display:flex;align-items:flex-end;justify-content:center"><div style="width:64%;max-width:22px;height:'+hh+'px;border-radius:6px;background:'+(d.xp?"var(--green)":"var(--line)")+'"></div></div>'
-   +'<div style="font-size:10px;color:var(--muted);margin-top:5px">'+d.w+'</div><div style="font-size:10px;color:var(--muted)">'+(d.xp||"")+'</div></div>';
+   +(n===7?'<div style="font-size:10px;color:var(--muted);margin-top:5px">'+lab+'</div><div style="font-size:10px;color:var(--muted)">'+(d.xp||"")+'</div>':'')+'</div>';
  }).join("");
  var lvRows=LV.map(function(l){
   var tot=l.lessons.length,dn=lvDone(l),pc=tot?Math.round(100*dn/tot):0;
   return '<div style="margin:12px 0 0"><div class="row" style="gap:8px"><div style="width:34px;height:34px;border-radius:10px;display:grid;place-items:center;color:#fff;font-weight:800;font-size:12px;background:'+l.color+'">'+l.id+'</div><div class="grow" style="font-size:14px">'+esc(l.name)+'</div><div class="muted" dir="ltr">'+dn+' / '+tot+'</div></div><div class="bar"><i style="width:'+pc+'%;background:'+l.color+'"></i></div></div>';
  }).join("");
  var exl=LV.filter(function(l){return (S.exam||{})[l.id]!==undefined});
- var exCard=exl.length?'<div class="card"><h2>\u0623\u0641\u0636\u0644 \u0646\u062a\u064a\u062c\u0629 \u0641\u064a \u0627\u0645\u062a\u062d\u0627\u0646 \u0627\u0644\u0645\u0633\u062a\u0648\u0649</h2>'+exl.map(function(l){return '<div class="row" style="margin:8px 0"><div class="grow" style="font-size:14px">'+l.id+' \u00b7 '+esc(l.name)+'</div><b style="font-size:15px">'+(S.exam[l.id]||0)+'%</b></div>'}).join("")+'</div>':'';
- var ac=S.ans.all?Math.round(100*S.ans.ok/S.ans.all):0;
- var accCard=S.ans.all>=10
-  ?'<div class="card"><h2>\u062f\u0642\u0629 \u0627\u0644\u0625\u062c\u0627\u0628\u0627\u062a</h2><div class="row"><div class="grow"><div class="big" style="font-size:24px">'+ac+'%</div><div class="muted">'+S.ans.ok+' \u0635\u062d \u0645\u0646 '+S.ans.all+' \u0625\u062c\u0627\u0628\u0629 \u0641\u064a \u0627\u0644\u062a\u0645\u0627\u0631\u064a\u0646</div></div></div><div class="bar"><i style="width:'+ac+'%"></i></div></div>'
-  :'<div class="card"><h2>\u062f\u0642\u0629 \u0627\u0644\u0625\u062c\u0627\u0628\u0627\u062a</h2><p class="muted">\u0644\u0633\u0647 \u0645\u062d\u062a\u0627\u062c '+(10-S.ans.all)+' \u0625\u062c\u0627\u0628\u0629 \u0641\u064a \u0627\u0644\u062a\u0645\u0627\u0631\u064a\u0646 \u0639\u0634\u0627\u0646 \u0646\u062d\u0633\u0628 \u062f\u0642\u062a\u0643. \u0643\u0644 \u0625\u062c\u0627\u0628\u0629 \u0641\u064a \u0623\u064a \u062a\u0645\u0631\u064a\u0646 \u0628\u062a\u062a\u062d\u0633\u0628.</p></div>';
+ var exCard=exl.length?'<div class="card"><h2>أفضل نتيجة في امتحان المستوى</h2>'+exl.map(function(l){return '<div class="row" style="margin:8px 0"><div class="grow" style="font-size:14px">'+l.id+' · '+esc(l.name)+'</div><b style="font-size:15px">'+(S.exam[l.id]||0)+'%</b></div>'}).join("")+'</div>':'';
+ var acAll=S.ans.all?Math.round(100*S.ans.ok/S.ans.all):0;
+ var accCard='<div class="card"><h2>دقة الإجابات · آخر '+n+' يوم</h2>'
+  +(st.all?('<div class="row"><div class="grow"><div class="big" style="font-size:26px">'+st.acc+'%</div><div class="muted">'+st.ok+' صح من '+st.all+' إجابة في الفترة</div></div></div><div class="bar"><i style="width:'+st.acc+'%"></i></div>')
+     :('<p class="muted" style="margin:0">لسه مفيش إجابات مسجّلة في الفترة دي. الدقة اليومية بتتحسب من هنا ورايح.</p>'))
+  +(S.ans.all>=10?'<div class="muted" style="margin-top:10px">الدقة الكلية من أول ما بدأت: <b>'+acAll+'%</b> ('+S.ans.ok+' من '+S.ans.all+')</div>':'')
+  +'</div>';
  return head
- +'<div class="card"><div class="row">'+ring(p)+'<div class="grow"><div class="big" style="font-size:20px">'+S.xp+' \u0646\u0642\u0637\u0629</div><div class="muted">'+totalDone()+' \u0645\u0646 '+LESSONS.length+' \u062f\u0631\u0633 \u00b7 '+(S.streak||0)+' \u064a\u0648\u0645 \u0645\u062a\u062a\u0627\u0628\u0639</div><div class="muted">'+(wk?'+'+wk+' \u0646\u0642\u0637\u0629 \u0641\u064a \u0622\u062e\u0631 7 \u0623\u064a\u0627\u0645':'\u0644\u0633\u0647 \u0645\u0641\u064a\u0634 \u0646\u0634\u0627\u0637 \u0622\u062e\u0631 7 \u0623\u064a\u0627\u0645')+'</div></div></div></div>'
- +'<div class="card"><h2>\u062a\u0642\u062f\u0651\u0645\u0643 \u0641\u064a \u0643\u0644 \u0645\u0633\u062a\u0648\u0649</h2>'+lvRows+'</div>'
- +'<div class="card"><h2>\u0622\u062e\u0631 7 \u0623\u064a\u0627\u0645</h2><div class="row" style="align-items:flex-end;gap:4px">'+bars+'</div></div>'
- +'<div class="card"><h2>\u0627\u0644\u0643\u0644\u0645\u0627\u062a</h2><div class="stats" style="margin-top:4px"><div class="stat"><b>'+wc+'</b><span>\u0641\u064a \u0627\u0644\u0645\u0631\u0627\u062c\u0639\u0629</span></div><div class="stat"><b>'+mastered+'</b><span>\u0645\u0633\u062a\u0642\u0631\u0629</span></div><div class="stat"><b>'+due+'</b><span>\u0645\u0633\u062a\u062d\u0642\u0629 \u0627\u0644\u0646\u0647\u0627\u0631\u062f\u0629</span></div></div><div class="muted">\u0645\u0646 '+Object.keys(WORD).length+' \u0643\u0644\u0645\u0629 \u0641\u064a \u0627\u0644\u0643\u0648\u0631\u0633</div><button class="btn alt" data-act="go" data-arg="review" style="margin-top:10px">\u0631\u0627\u062c\u0639 \u0627\u0644\u0645\u0633\u062a\u062d\u0642</button></div>'
- +accCard+exCard
- +'<div class="card"><button class="btn alt" data-act="go" data-arg="mist">\u062f\u0641\u062a\u0631 \u0623\u062e\u0637\u0627\u064a ('+Object.keys(S.miss).length+')</button></div>';
+ +'<div class="card"><div class="row">'+ring(p)+'<div class="grow"><div class="big" style="font-size:20px">'+S.xp+' نقطة</div><div class="muted">'+totalDone()+' من '+LESSONS.length+' درس · '+(S.streak||0)+' يوم متتابع</div><div class="muted">'+(st.sum?'+'+st.sum+' نقطة في آخر '+n+' يوم':'مفيش نشاط في آخر '+n+' يوم')+'</div></div></div></div>'
+ +'<div class="card"><div class="row">'+[[7,'7 أيام'],[30,'30 يوم']].map(function(t){return '<button class="btn '+(PG.r===t[0]?'':'alt')+'" style="flex:1;padding:9px 0;font-size:13px" data-act="pgr" data-arg="'+t[0]+'" aria-pressed="'+(PG.r===t[0]?'true':'false')+'">'+t[1]+'</button>'}).join('')+'</div></div>'
+ +'<div class="stats"><div class="stat"><b>'+st.act+'</b><span>يوم نشاط</span></div><div class="stat"><b>'+avg+'</b><span>متوسط في اليوم</span></div><div class="stat"><b>'+(S.longest||S.streak||0)+'</b><span>أطول سلسلة</span></div></div>'
+ +'<div class="card"><h2>آخر '+n+' يوم</h2><div class="row" style="align-items:flex-end;gap:4px">'+bars+'</div>'
+ +(n===30?'<div class="muted" style="margin-top:10px;font-size:12px" dir="ltr">'+st.days[0].k.slice(8)+'/'+st.days[0].k.slice(5,7)+' — '+st.days[st.days.length-1].k.slice(8)+'/'+st.days[st.days.length-1].k.slice(5,7)+'</div>':'')
+ +(st.best?'<div class="muted" style="margin-top:10px">أفضل يوم: <b>'+st.best+' نقطة</b></div>':'')+'</div>'
+ +accCard
+ +'<div class="card"><h2>تقدّمك في كل مستوى</h2>'+lvRows+'</div>'
+ +'<div class="card"><h2>الكلمات</h2><div class="stats" style="margin-top:4px"><div class="stat"><b>'+wc+'</b><span>في المراجعة</span></div><div class="stat"><b>'+mastered+'</b><span>مستقرة</span></div><div class="stat"><b>'+due+'</b><span>مستحقة النهاردة</span></div></div><div class="muted">من '+Object.keys(WORD).length+' كلمة في الكورس</div><button class="btn alt" data-act="go" data-arg="review" style="margin-top:10px">راجع المستحق</button></div>'
+ +exCard
+ +'<div class="card"><button class="btn alt" data-act="go" data-arg="mist">دفتر أخطائي ('+Object.keys(S.miss).length+')</button></div>';
 }
 function me(){
  var p=Math.round(100*totalDone()/LESSONS.length);
@@ -1126,6 +1143,7 @@ app.addEventListener("click",function(e){
  else if(act==="dlar"){DG.ar=!DG.ar;render()}
  else if(act==="dlplay"){var dles=LMAP[DG.id];if(dles&&dles.d)playSeq(dles.d,0)}
  else if(act==="dlplay1"){var dl2=LMAP[DG.id];if(dl2&&dl2.d&&dl2.d[+a])speak(dl2.d[+a][1],1)}
+ else if(act==="pgr"){PG.r=+a;render()}
  else if(act==="eplv"){EP.lv=a;if(EP.st==="done")EP.st="idle";render()}
  else if(act==="epstart"){epStart(a||EP.lv)}
  else if(act==="eppick"){epAnswer(+a)}
