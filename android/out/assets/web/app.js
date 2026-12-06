@@ -21,12 +21,13 @@ var S;
 function load(){try{S=JSON.parse(localStorage.getItem(LS))}catch(e){}
  S=S||{};S.xp=S.xp||0;S.streak=S.streak||0;S.last=S.last||"";
  S.done=S.done||{};S.srs=S.srs||{};S.daily=S.daily||{};S.miss=S.miss||{};S.start=S.start||"A1";
- S.set=S.set||{dark:false,rate:1};}
+ S.set=S.set||{dark:false,rate:1};S.ans=S.ans||{ok:0,all:0};}
 function save(){try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
 function today(){var d=new Date();return d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2)}
 function dayNum(s){var p=s.split("-");return Math.floor(Date.UTC(+p[0],+p[1]-1,+p[2])/864e5)}
 function touch(){var t=today();if(S.last!==t){if(S.last&&dayNum(t)-dayNum(S.last)===1)S.streak++;else S.streak=1;S.last=t}save()}
 function addXp(n){S.xp+=n;var t=today();S.daily[t]=(S.daily[t]||0)+n;touch()}
+function rec(ok){S.ans=S.ans||{ok:0,all:0};S.ans.all++;if(ok)S.ans.ok++;save()}
 load();
 
 (window.EXTRA||[]).forEach(function(e){LV.forEach(function(l){if(l.id===e.lv){(e.lessons||[]).forEach(function(x){l.lessons.push(x)})}})});
@@ -96,7 +97,7 @@ function ring(p){
 }
 function nav(){
  var items=[["home","home","الرئيسية"],["levels","book","المستويات"],["review","rev","المراجعة"],["me","user","أنا"]];
- return '<nav>'+items.map(function(i){return '<div class="'+(V.n===i[0]?"on":"")+'" data-act="go" data-arg="'+i[0]+'"><b>'+ic(i[1],21)+'</b>'+i[2]+'</div>'}).join("")+'</nav>';
+ return '<nav>'+items.map(function(i){return '<div class="'+((V.n===i[0]||(i[0]==="me"&&V.n==="prog"))?"on":"")+'" data-act="go" data-arg="'+i[0]+'"><b>'+ic(i[1],21)+'</b>'+i[2]+'</div>'}).join("")+'</nav>';
 }
 function dailyWord(){
  var ks=Object.keys(WORD);if(!ks.length)return null;
@@ -228,7 +229,8 @@ function pick(k){
  if(!L||L.answered)return;
  var cur=L.les.q[L.qi];
  L.picked=k;L.answered=true;
- if(L.opts[k]===cur.a){L.correct++;addXp(2)}
+ var okk=L.opts[k]===cur.a;rec(okk);
+ if(okk){L.correct++;addXp(2)}
  else{S.miss[cur.q]=1;save()}
  render();
 }
@@ -247,10 +249,51 @@ function review(){
   +'<div class="row" style="justify-content:center;margin-top:14px"><button class="ib" data-act="play" data-arg="'+esc(w)+'">'+ic("snd",18)+' اسمع</button></div></div>'
   +(RV.show?'<div class="row"><button class="btn" data-act="grade" data-arg="1">عرفتها ✓</button><button class="btn alt" data-act="grade" data-arg="0">صعبة ↻</button></div>':'');
 }
+function wdShort(d){return ["أحد","اتنين","تلاتا","أربعا","خميس","جمعة","سبت"][d.getDay()]}
+function lastDays(n){
+ var out=[],now=new Date();
+ for(var i=n-1;i>=0;i--){
+  var t=new Date(now.getFullYear(),now.getMonth(),now.getDate()-i);
+  var k=t.getFullYear()+"-"+("0"+(t.getMonth()+1)).slice(-2)+"-"+("0"+t.getDate()).slice(-2);
+  out.push({k:k,xp:S.daily[k]||0,w:wdShort(t)});
+ }
+ return out;
+}
+function progressView(){
+ var p=Math.round(100*totalDone()/LESSONS.length);
+ var head='<header class="top"><div class="brand"><button class="ib" data-act="go" data-arg="me">\u2192</button><div><b>\u062a\u0642\u062f\u0651\u0645\u064a \u0628\u0627\u0644\u062a\u0641\u0635\u064a\u0644</b><small>\u0643\u0644 \u0623\u0631\u0642\u0627\u0645\u0643 \u0641\u064a \u0645\u0643\u0627\u0646 \u0648\u0627\u062d\u062f</small></div></div></header>';
+ var wc=Object.keys(S.srs).length,due=dueWords().length;
+ var mastered=Object.keys(S.srs).filter(function(k){return (S.srs[k].box||0)>=3}).length;
+ var days=lastDays(7),mx=0,wk=0;
+ days.forEach(function(d){if(d.xp>mx)mx=d.xp;wk+=d.xp});if(mx<1)mx=1;
+ var bars=days.map(function(d){
+  var hh=d.xp?Math.max(4,Math.round(50*d.xp/mx)):2;
+  return '<div style="flex:1;text-align:center"><div style="height:52px;display:flex;align-items:flex-end;justify-content:center"><div style="width:64%;max-width:22px;height:'+hh+'px;border-radius:6px;background:'+(d.xp?"var(--green)":"var(--line)")+'"></div></div>'
+   +'<div style="font-size:10px;color:var(--muted);margin-top:5px">'+d.w+'</div><div style="font-size:10px;color:var(--muted)">'+(d.xp||"")+'</div></div>';
+ }).join("");
+ var lvRows=LV.map(function(l){
+  var tot=l.lessons.length,dn=lvDone(l),pc=tot?Math.round(100*dn/tot):0;
+  return '<div style="margin:12px 0 0"><div class="row" style="gap:8px"><div style="width:34px;height:34px;border-radius:10px;display:grid;place-items:center;color:#fff;font-weight:800;font-size:12px;background:'+l.color+'">'+l.id+'</div><div class="grow" style="font-size:14px">'+esc(l.name)+'</div><div class="muted" dir="ltr">'+dn+' / '+tot+'</div></div><div class="bar"><i style="width:'+pc+'%;background:'+l.color+'"></i></div></div>';
+ }).join("");
+ var exl=LV.filter(function(l){return (S.exam||{})[l.id]!==undefined});
+ var exCard=exl.length?'<div class="card"><h2>\u0623\u0641\u0636\u0644 \u0646\u062a\u064a\u062c\u0629 \u0641\u064a \u0627\u0645\u062a\u062d\u0627\u0646 \u0627\u0644\u0645\u0633\u062a\u0648\u0649</h2>'+exl.map(function(l){return '<div class="row" style="margin:8px 0"><div class="grow" style="font-size:14px">'+l.id+' \u00b7 '+esc(l.name)+'</div><b style="font-size:15px">'+(S.exam[l.id]||0)+'%</b></div>'}).join("")+'</div>':'';
+ var ac=S.ans.all?Math.round(100*S.ans.ok/S.ans.all):0;
+ var accCard=S.ans.all>=10
+  ?'<div class="card"><h2>\u062f\u0642\u0629 \u0627\u0644\u0625\u062c\u0627\u0628\u0627\u062a</h2><div class="row"><div class="grow"><div class="big" style="font-size:24px">'+ac+'%</div><div class="muted">'+S.ans.ok+' \u0635\u062d \u0645\u0646 '+S.ans.all+' \u0625\u062c\u0627\u0628\u0629 \u0641\u064a \u0627\u0644\u062a\u0645\u0627\u0631\u064a\u0646</div></div></div><div class="bar"><i style="width:'+ac+'%"></i></div></div>'
+  :'<div class="card"><h2>\u062f\u0642\u0629 \u0627\u0644\u0625\u062c\u0627\u0628\u0627\u062a</h2><p class="muted">\u0644\u0633\u0647 \u0645\u062d\u062a\u0627\u062c '+(10-S.ans.all)+' \u0625\u062c\u0627\u0628\u0629 \u0641\u064a \u0627\u0644\u062a\u0645\u0627\u0631\u064a\u0646 \u0639\u0634\u0627\u0646 \u0646\u062d\u0633\u0628 \u062f\u0642\u062a\u0643. \u0643\u0644 \u0625\u062c\u0627\u0628\u0629 \u0641\u064a \u0623\u064a \u062a\u0645\u0631\u064a\u0646 \u0628\u062a\u062a\u062d\u0633\u0628.</p></div>';
+ return head
+ +'<div class="card"><div class="row">'+ring(p)+'<div class="grow"><div class="big" style="font-size:20px">'+S.xp+' \u0646\u0642\u0637\u0629</div><div class="muted">'+totalDone()+' \u0645\u0646 '+LESSONS.length+' \u062f\u0631\u0633 \u00b7 '+(S.streak||0)+' \u064a\u0648\u0645 \u0645\u062a\u062a\u0627\u0628\u0639</div><div class="muted">'+(wk?'+'+wk+' \u0646\u0642\u0637\u0629 \u0641\u064a \u0622\u062e\u0631 7 \u0623\u064a\u0627\u0645':'\u0644\u0633\u0647 \u0645\u0641\u064a\u0634 \u0646\u0634\u0627\u0637 \u0622\u062e\u0631 7 \u0623\u064a\u0627\u0645')+'</div></div></div></div>'
+ +'<div class="card"><h2>\u062a\u0642\u062f\u0651\u0645\u0643 \u0641\u064a \u0643\u0644 \u0645\u0633\u062a\u0648\u0649</h2>'+lvRows+'</div>'
+ +'<div class="card"><h2>\u0622\u062e\u0631 7 \u0623\u064a\u0627\u0645</h2><div class="row" style="align-items:flex-end;gap:4px">'+bars+'</div></div>'
+ +'<div class="card"><h2>\u0627\u0644\u0643\u0644\u0645\u0627\u062a</h2><div class="stats" style="margin-top:4px"><div class="stat"><b>'+wc+'</b><span>\u0641\u064a \u0627\u0644\u0645\u0631\u0627\u062c\u0639\u0629</span></div><div class="stat"><b>'+mastered+'</b><span>\u0645\u0633\u062a\u0642\u0631\u0629</span></div><div class="stat"><b>'+due+'</b><span>\u0645\u0633\u062a\u062d\u0642\u0629 \u0627\u0644\u0646\u0647\u0627\u0631\u062f\u0629</span></div></div><div class="muted">\u0645\u0646 '+Object.keys(WORD).length+' \u0643\u0644\u0645\u0629 \u0641\u064a \u0627\u0644\u0643\u0648\u0631\u0633</div><button class="btn alt" data-act="go" data-arg="review" style="margin-top:10px">\u0631\u0627\u062c\u0639 \u0627\u0644\u0645\u0633\u062a\u062d\u0642</button></div>'
+ +accCard+exCard
+ +'<div class="card"><button class="btn alt" data-act="go" data-arg="mist">\u062f\u0641\u062a\u0631 \u0623\u062e\u0637\u0627\u064a ('+Object.keys(S.miss).length+')</button></div>';
+}
 function me(){
  var p=Math.round(100*totalDone()/LESSONS.length);
  return '<header class="top"><div class="brand"><span class="mark" style="background:var(--terra)">'+ic("user",22)+'</span><div><b>أنا</b><small>تقدمك وإعداداتك</small></div></div></header>'
  +'<div class="card"><div class="row">'+ring(p)+'<div class="grow"><div class="big" style="font-size:20px">'+S.xp+' نقطة</div><div class="muted">'+totalDone()+' درس مكتمل · '+(S.streak||0)+' يوم متتابع</div></div></div></div>'
+ +'<div class="card"><button class="btn alt" data-act="go" data-arg="prog">تقدّمي بالتفصيل</button></div>'
  +'<div class="card"><h2>الإعدادات</h2>'
  +'<div class="row"><div class="grow">الوضع الليلي</div><button class="ib" data-act="dark">'+(S.set.dark?"مفعّل":"مقفول")+'</button></div><div class="sep"></div>'
  +'<div class="row"><div class="grow">سرعة النطق</div>'
@@ -448,7 +491,7 @@ function bldCheck(){
  if(BLD.done)return;
  BLD.done=true;
  var made=BLD.picked.map(function(i){return BLD.toks[i]}).join(" ");
- BLD.ok=norm(made)===norm(BLD.toks.join(" "));
+ BLD.ok=norm(made)===norm(BLD.toks.join(" "));rec(BLD.ok);
  if(BLD.ok){BLD.okn=(BLD.okn||0)+1;addXp(4);if(BLD.s)speak(BLD.s.t,1)}
 }
 function bldView(){
@@ -640,6 +683,7 @@ function render(){
  else if(V.n==="lesson")h=lesson();
  else if(V.n==="review")h=review();
  else if(V.n==="me")h=me();
+ else if(V.n==="prog")h=progressView();
  else if(V.n==="changes")h=changes();
  else if(V.n==="place")h=placeView();
  else if(V.n==="dict")h=dictView();
@@ -682,7 +726,7 @@ app.addEventListener("click",function(e){
  else if(act==="restart"){if(L)startLesson(L.les.id)}
  else if(act==="examstart"){EX={lv:a,qs:buildExam(a),i:0,pick:-1,ans:false,ok:0,ord:null};go("exam")}
  else if(act==="examretry"){EX={lv:EX.lv,qs:buildExam(EX.lv),i:0,pick:-1,ans:false,ok:0,ord:null};render()}
- else if(act==="expick"){if(EX.ans)return;EX.pick=+a;EX.ans=true;if(EX.ord[+a]===EX.qs[EX.i].q.a){EX.ok++;addXp(2)}render()}
+ else if(act==="expick"){if(EX.ans)return;EX.pick=+a;EX.ans=true;var eok=EX.ord[+a]===EX.qs[EX.i].q.a;rec(eok);if(eok){EX.ok++;addXp(2)}render()}
  else if(act==="exnext"){EX.i++;EX.pick=-1;EX.ans=false;EX.ord=null;render()}
  else if(act==="phcat"){PH=+a;render()}
  else if(act==="flashstart"){FC={on:true,lv:a||"all",list:[],i:0,flip:false,known:0};FC.list=flashDeck();go("flash")}
@@ -696,20 +740,20 @@ app.addEventListener("click",function(e){
  else if(act==="bldnext"){bldNext();render()}
  else if(act==="bldretry"){BLD.picked=[];BLD.done=false;BLD.ok=false;render()}
  else if(act==="numstart"){NG={on:true,mode:a||"mix",i:0,ok:0,q:null,ord:null,ans:false,pick:-1,tot:10};numNext();go("num")}
- else if(act==="numpick"){if(NG.ans)return;NG.pick=+a;NG.ans=true;if(NG.ord[+a]===0){NG.ok++;addXp(2)}render()}
+ else if(act==="numpick"){if(NG.ans)return;NG.pick=+a;NG.ans=true;var nok=NG.ord[+a]===0;rec(nok);if(nok){NG.ok++;addXp(2)}render()}
  else if(act==="numnext"){NG.i++;if(NG.i<NG.tot)numNext();render()}
  else if(act==="nummenu"){NG.on=false;render()}
  else if(act==="miststart"){MQ={list:mistList(),i:0,pick:-1,ans:false,ok:0,ord:null};go("mistquiz")}
- else if(act==="mistpick"){if(MQ.ans)return;MQ.pick=+a;MQ.ans=true;if(MQ.ord[+a]===MQ.list[MQ.i].q.a){MQ.ok++;addXp(3);delete S.miss[MQ.list[MQ.i].q.q];save()}render();}
+ else if(act==="mistpick"){if(MQ.ans)return;MQ.pick=+a;MQ.ans=true;var mok=MQ.ord[+a]===MQ.list[MQ.i].q.a;rec(mok);if(mok){MQ.ok++;addXp(3);delete S.miss[MQ.list[MQ.i].q.q];save()}render();}
  else if(act==="mistnext"){MQ.i++;MQ.pick=-1;MQ.ans=false;MQ.ord=null;render()}
  else if(act==="mistclear"){S.miss={};save();render()}
  else if(act==="read"){RD={tr:false,ans:{},ord:{}};go("read",a)}
  else if(act==="readtr"){RD.tr=!RD.tr;render()}
- else if(act==="readpick"){var p2=a.split(":"),qi=+p2[0],ki=+p2[1];if(RD.ans[qi]!==undefined)return;RD.ans[qi]=ki;var rr=(window.READS||[]).filter(function(x){return x.id===V.a})[0];if(rr&&rr.q[qi].a===ki)addXp(3);render();}
- else if(act==="vbpick"){if(VB.ans)return;VB.pick=+a;VB.ans=true;VB.n++;if(VB.cur.opts[+a]===VB.cur.correct){VB.ok++;addXp(3)}render();}
+ else if(act==="readpick"){var p2=a.split(":"),qi=+p2[0],ki=+p2[1];if(RD.ans[qi]!==undefined)return;RD.ans[qi]=ki;var rr=(window.READS||[]).filter(function(x){return x.id===V.a})[0];var rok=!!(rr&&rr.q[qi].a===ki);rec(rok);if(rok)addXp(3);render();}
+ else if(act==="vbpick"){if(VB.ans)return;VB.pick=+a;VB.ans=true;VB.n++;var vok=VB.cur.opts[+a]===VB.cur.correct;rec(vok);if(vok){VB.ok++;addXp(3)}render();}
  else if(act==="vbnext"){if(VB.n>=10){VB={cur:null,pick:-1,ans:false,ok:0,n:0};go("home");return}VB.cur=newVerb();VB.pick=-1;VB.ans=false;render();}
  else if(act==="playsent"){if(LSN.s)speak(LSN.s.t,1)}
- else if(act==="checklisten"){var inp=document.getElementById("li");LSN.typed=inp?inp.value:"";LSN.done=true;LSN.ok=norm(LSN.typed)===norm(LSN.s.t);if(LSN.ok)addXp(4);render();}
+ else if(act==="checklisten"){var inp=document.getElementById("li");LSN.typed=inp?inp.value:"";LSN.done=true;LSN.ok=norm(LSN.typed)===norm(LSN.s.t);rec(LSN.ok);if(LSN.ok)addXp(4);render();}
  else if(act==="nextlisten"){LSN={s:nextSent(),done:false,ok:false,typed:""};render();}
  else if(act==="placepick"){var Q=window.PLACE||[],qq=Q[PL.i];PL.ans[PL.i]=PL.ord[+a];if(PL.ans[PL.i]===qq.a)PL.correct++;PL.i++;PL.ord=null;if(PL.i>=Q.length)PL.done=true;render();}
  else if(act==="placereset"){PL={i:0,ans:[],correct:0,done:false,ord:null};render()}
