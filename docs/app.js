@@ -123,6 +123,7 @@ function home(){
  +wordCard(dailyWord())
  +'<div class="card"><div class="row"><div class="grow"><h3 style="margin:0">مش عارف تبدأ منين؟</h3><div class="muted">12 سؤال يحدّدوا مستواك في دقيقتين</div></div><button class="ib" data-act="go" data-arg="place">اختبر نفسك</button></div></div>'
  +'<div class="row" style="margin:12px 0"><button class="btn alt" data-act="go" data-arg="dict" style="flex:1">القاموس</button><button class="btn alt" data-act="go" data-arg="listen" style="flex:1">السماع</button><button class="btn alt" data-act="go" data-arg="review" style="flex:1">المراجعة</button></div>'
+ +'<div class="row" style="margin:12px 0"><button class="btn alt" data-act="go" data-arg="verbs" style="flex:1">تصريف الأفعال</button></div>'
  +'<div class="card"><h2>المستويات</h2>'+LV.map(lvlRow).join("")+'</div>'
  +'<div class="foot">أنديامو v'+VER+' · تعليم الإيطالية بالعربي</div>';
 }
@@ -276,6 +277,33 @@ function placeResult(){
  }
  return {start:start,why:why};
 }
+var VB={cur:null,pick:-1,ans:false,ok:0,n:0};
+function newVerb(){
+ var V=window.VERBS||[],P=window.PRON||[];
+ var v=V[Math.floor(Math.random()*V.length)],pi=Math.floor(Math.random()*6);
+ var correct=v.f[pi],opts=[correct];
+ while(opts.length<3){
+  var cand=(Math.random()<.5)?v.f[Math.floor(Math.random()*6)]:V[Math.floor(Math.random()*V.length)].f[Math.floor(Math.random()*6)];
+  if(opts.indexOf(cand)<0)opts.push(cand);
+ }
+ opts.sort(function(){return Math.random()-.5});
+ return {v:v.v,t:v.t,pr:P[pi],correct:correct,opts:opts};
+}
+function verbsView(){
+ if(!VB.cur)VB.cur=newVerb();
+ var c=VB.cur;
+ var head='<header class="top"><div class="brand"><button class="ib" data-act="go" data-arg="home">→</button><div><b>تصريف الأفعال</b><small>المضارع · 6 ضمائر</small></div></div></header>';
+ return head+'<div class="card center"><div class="muted">الجولة: صح '+VB.ok+' من '+VB.n+'</div>'
+  +'<div class="big it" style="font-size:30px">'+esc(c.v)+'</div><div class="muted">'+esc(c.t)+'</div>'
+  +'<div class="sep"></div><h2 style="margin:0" dir="ltr">'+esc(c.pr)+' + ?</h2></div>'
+  +'<div class="card">'+c.opts.map(function(o,k){
+    var cls="qopt";
+    if(VB.ans){if(o===c.correct)cls+=" ok";else if(k===VB.pick)cls+=" no";}
+    else if(k===VB.pick)cls+=" sel";
+    return '<button class="'+cls+'" data-act="vbpick" data-arg="'+k+'">'+esc(o)+'</button>';
+   }).join("")+'</div>'
+  +(VB.ans?'<button class="btn" data-act="vbnext">'+(VB.n>=10?"خلص الجولة ›":"كلمة تانية ›")+'</button>':'');
+}
 var LSN={s:null,done:false,ok:false,typed:""};
 function norm(s){return String(s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[.,!?;:«»'"’]/g,"").replace(/\s+/g," ").trim()}
 function nextSent(){var pool=SENT.filter(function(x){return x.lv===nextLesson().lv});var arr=pool.length>4?pool:SENT;return arr[Math.floor(Math.random()*arr.length)]}
@@ -334,6 +362,7 @@ function render(){
  else if(V.n==="place")h=placeView();
  else if(V.n==="dict")h=dictView();
  else if(V.n==="listen")h=listenView();
+ else if(V.n==="verbs")h=verbsView();
  else h=home();
  app.innerHTML='<div class="tricolore"></div>'+h+(V.n==="lesson"?"":nav());
  document.body.className=S.set.dark?"dark":"";
@@ -360,6 +389,8 @@ app.addEventListener("click",function(e){
  else if(act==="dark"){S.set.dark=!S.set.dark;save();render()}
  else if(act==="rate"){S.set.rate=+a;save();render()}
  else if(act==="restart"){if(L)startLesson(L.les.id)}
+ else if(act==="vbpick"){if(VB.ans)return;VB.pick=+a;VB.ans=true;VB.n++;if(VB.cur.opts[+a]===VB.cur.correct){VB.ok++;addXp(3)}render();}
+ else if(act==="vbnext"){if(VB.n>=10){VB={cur:null,pick:-1,ans:false,ok:0,n:0};go("home");return}VB.cur=newVerb();VB.pick=-1;VB.ans=false;render();}
  else if(act==="playsent"){if(LSN.s)speak(LSN.s.t,1)}
  else if(act==="checklisten"){var inp=document.getElementById("li");LSN.typed=inp?inp.value:"";LSN.done=true;LSN.ok=norm(LSN.typed)===norm(LSN.s.t);if(LSN.ok)addXp(4);render();}
  else if(act==="nextlisten"){LSN={s:nextSent(),done:false,ok:false,typed:""};render();}
