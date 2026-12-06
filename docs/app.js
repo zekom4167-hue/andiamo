@@ -47,6 +47,7 @@ var SENT=[];
 LV.forEach(function(l){(l.lessons||[]).forEach(function(x){(x.d||[]).forEach(function(line){
  var t=line[1];if(t&&t.length>8&&t.length<70&&/[a-z]/i.test(t))SENT.push({t:t,ar:line[2],lv:l.id,l:x.id});
 })})});
+var BSENT=SENT.filter(function(x){var n=String(x.t).split(/\s+/).length;return n>=4&&n<=9&&!/[0-9]/.test(x.t)&&x.ar;});
 function lvById(id){return LV.filter(function(l){return l.id===id})[0]}
 function lvDone(l){return l.lessons.filter(function(x){return S.done[x.id]}).length}
 function totalDone(){return LESSONS.filter(function(x){return S.done[x.id]}).length}
@@ -131,7 +132,7 @@ function home(){
  +'<div class="row" style="margin:12px 0"><button class="btn alt" data-act="go" data-arg="dict" style="flex:1">القاموس</button><button class="btn alt" data-act="go" data-arg="listen" style="flex:1">السماع</button><button class="btn alt" data-act="go" data-arg="review" style="flex:1">المراجعة</button></div>'
  +'<div class="row" style="margin:12px 0"><button class="btn alt" data-act="go" data-arg="verbs" style="flex:1">تصريف الأفعال</button><button class="btn alt" data-act="go" data-arg="reads" style="flex:1">القراءات</button></div>'
  +'<div class="row" style="margin:12px 0"><button class="btn alt" data-act="go" data-arg="phrase" style="flex:1">عبارات السفر</button><button class="btn alt" data-act="go" data-arg="num" style="flex:1">أرقام ووقت</button></div>'
- +'<div class="row" style="margin:12px 0"><button class="btn alt" data-act="go" data-arg="flash" style="flex:1">بطاقات المفردات</button></div>'
+ +'<div class="row" style="margin:12px 0"><button class="btn alt" data-act="go" data-arg="flash" style="flex:1">بطاقات المفردات</button><button class="btn alt" data-act="go" data-arg="build" style="flex:1">ركّب الجملة</button></div>'
  +'<div class="card"><h2>المستويات</h2>'+LV.map(lvlRow).join("")+'</div>'
  +'<div class="foot">أنديامو v'+VER+' · تعليم الإيطالية بالعربي</div>';
 }
@@ -413,6 +414,8 @@ function verbsView(){
   +(VB.ans?'<button class="btn" data-act="vbnext">'+(VB.n>=10?"خلص الجولة ›":"كلمة تانية ›")+'</button>':'');
 }
 var LSN={s:null,done:false,ok:false,typed:""};
+var BLD={s:null,toks:[],pool:[],picked:[],done:false,ok:false,n:0,okn:0};
+try{window.__dbg={bld:function(){return BLD}}}catch(e){}
 function norm(s){return String(s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[.,!?;:«»'"’]/g,"").replace(/\s+/g," ").trim()}
 function nextSent(){var pool=SENT.filter(function(x){return x.lv===nextLesson().lv});var arr=pool.length>4?pool:SENT;return arr[Math.floor(Math.random()*arr.length)]}
 function listenView(){
@@ -432,6 +435,44 @@ function listenView(){
    +'<div class="sep"></div><div class="muted">الجملة الصح</div><div class="it" style="font-size:18px;margin:4px 0">'+esc(s.t)+'</div>'
    +'<div class="muted">'+esc(s.ar||"")+'</div></div>'
    +'<button class="btn" data-act="nextlisten">جملة تانية ›</button>';
+ }
+ return head+body;
+}
+function bldNext(){
+ var pool=BSENT.length?BSENT:SENT;
+ var s=pool[Math.floor(Math.random()*pool.length)];
+ var toks=String(s.t).replace(/[.!?]+\s*$/,"").split(/\s+/);
+ BLD={s:s,toks:toks,pool:order(toks.length),picked:[],done:false,ok:false,n:(BLD.n||0)+1,okn:BLD.okn||0};
+}
+function bldCheck(){
+ if(BLD.done)return;
+ BLD.done=true;
+ var made=BLD.picked.map(function(i){return BLD.toks[i]}).join(" ");
+ BLD.ok=norm(made)===norm(BLD.toks.join(" "));
+ if(BLD.ok){BLD.okn=(BLD.okn||0)+1;addXp(4);if(BLD.s)speak(BLD.s.t,1)}
+}
+function bldView(){
+ if(!BLD.s)bldNext();
+ var s=BLD.s,used={};
+ BLD.picked.forEach(function(i){used[i]=1});
+ var head='<header class="top"><div class="brand"><button class="ib" data-act="go" data-arg="home">\u2192</button><div><b>ركّب الجملة</b><small>رتّب الكلمات الإيطالية</small></div></div></header>';
+ var body='<div class="card"><div class="muted">'+s.lv+' · من درس «'+esc((LMAP[s.l]||{}).t||"")+'» · جملة '+BLD.n+' · صح '+BLD.okn+'</div>'
+  +'<div style="font-size:19px;font-weight:700;margin:8px 0;line-height:1.6">'+esc(mix(s.ar||""))+'</div>'
+  +(BLD.done?'':'<div class="muted" style="font-size:12px">دوس على الكلمات بالترتيب الصح</div>')+'</div>'
+  +'<div class="card"><div class="it" dir="ltr" style="font-size:18px;min-height:30px;line-height:1.5">'+(BLD.picked.length?esc(BLD.picked.map(function(i){return BLD.toks[i]}).join(" ")):'<span class="muted">…</span>')+'</div></div>';
+ if(!BLD.done){
+  body+='<div class="card">'+BLD.pool.map(function(i){
+    if(used[i])return '';
+    return '<button class="qopt" data-act="bldpick" data-arg="'+i+'" dir="ltr">'+esc(BLD.toks[i])+'</button>';
+   }).join("")
+   +'</div><div class="row"><button class="btn alt" data-act="bldundo" style="flex:1">امسح كلمة</button><button class="btn" data-act="bldcheck" style="flex:1">تحقّق</button></div>';
+ }else{
+  body+='<div class="card"><div class="center" style="font-size:20px;font-weight:800;color:'+(BLD.ok?"var(--ok)":"var(--bad)")+'">'+(BLD.ok?"صح":"الترتيب مش مظبوط")+'</div>'
+   +'<div class="sep"></div><div class="muted">الجملة الصح</div><div class="it" dir="ltr" style="font-size:18px;margin:4px 0">'+esc(s.t)+'</div>'
+   +'<div class="muted">'+esc(mix(s.ar||""))+'</div></div>'
+   +(BLD.ok?'':'<button class="btn alt" data-act="bldretry">جرّب تاني</button><div style="height:8px"></div>')
+   +'<button class="btn alt" data-act="play" data-arg="'+esc(s.t)+'">اسمع النطق</button><div style="height:8px"></div>'
+   +'<button class="btn" data-act="bldnext">جملة تانية \u203a</button>';
  }
  return head+body;
 }
@@ -612,6 +653,7 @@ function render(){
  else if(V.n==="mistquiz")h=mistQuizView();
  else if(V.n==="num")h=numView();
  else if(V.n==="flash")h=flashView();
+ else if(V.n==="build")h=bldView();
  else h=home();
  app.innerHTML='<div class="tricolore"></div>'+h+(V.n==="lesson"?"":nav());
  document.body.className=S.set.dark?"dark":"";
@@ -648,6 +690,11 @@ app.addEventListener("click",function(e){
  else if(act==="flashknown"){FC.known++;FC.i++;FC.flip=false;render()}
  else if(act==="flashhard"){var cw=FC.list[FC.i];if(cw){S.srs[cw.it]={box:0,due:dayNum(today())};save()}FC.i++;FC.flip=false;render()}
  else if(act==="flashmenu"){FC.on=false;render()}
+ else if(act==="bldpick"){if(BLD.done)return;if(BLD.picked.indexOf(+a)<0)BLD.picked.push(+a);if(BLD.picked.length===BLD.toks.length)bldCheck();render()}
+ else if(act==="bldundo"){if(BLD.done)return;BLD.picked.pop();render()}
+ else if(act==="bldcheck"){bldCheck();render()}
+ else if(act==="bldnext"){bldNext();render()}
+ else if(act==="bldretry"){BLD.picked=[];BLD.done=false;BLD.ok=false;render()}
  else if(act==="numstart"){NG={on:true,mode:a||"mix",i:0,ok:0,q:null,ord:null,ans:false,pick:-1,tot:10};numNext();go("num")}
  else if(act==="numpick"){if(NG.ans)return;NG.pick=+a;NG.ans=true;if(NG.ord[+a]===0){NG.ok++;addXp(2)}render()}
  else if(act==="numnext"){NG.i++;if(NG.i<NG.tot)numNext();render()}
