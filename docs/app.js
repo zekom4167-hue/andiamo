@@ -123,7 +123,7 @@ function home(){
  +wordCard(dailyWord())
  +'<div class="card"><div class="row"><div class="grow"><h3 style="margin:0">مش عارف تبدأ منين؟</h3><div class="muted">12 سؤال يحدّدوا مستواك في دقيقتين</div></div><button class="ib" data-act="go" data-arg="place">اختبر نفسك</button></div></div>'
  +'<div class="row" style="margin:12px 0"><button class="btn alt" data-act="go" data-arg="dict" style="flex:1">القاموس</button><button class="btn alt" data-act="go" data-arg="listen" style="flex:1">السماع</button><button class="btn alt" data-act="go" data-arg="review" style="flex:1">المراجعة</button></div>'
- +'<div class="row" style="margin:12px 0"><button class="btn alt" data-act="go" data-arg="verbs" style="flex:1">تصريف الأفعال</button></div>'
+ +'<div class="row" style="margin:12px 0"><button class="btn alt" data-act="go" data-arg="verbs" style="flex:1">تصريف الأفعال</button><button class="btn alt" data-act="go" data-arg="reads" style="flex:1">القراءات</button></div>'
  +'<div class="card"><h2>المستويات</h2>'+LV.map(lvlRow).join("")+'</div>'
  +'<div class="foot">أنديامو v'+VER+' · تعليم الإيطالية بالعربي</div>';
 }
@@ -277,6 +277,35 @@ function placeResult(){
  }
  return {start:start,why:why};
 }
+var RD={tr:false,ans:{}};
+function readsView(){
+ var R=window.READS||[];
+ return '<header class="top"><div class="brand"><button class="ib" data-act="go" data-arg="home">→</button><div><b>القراءات</b><small>نصوص قصيرة بأسئلة فهم</small></div></header>'
+  +'<div class="card">'+R.map(function(r){
+    return '<div class="lvl" data-act="read" data-arg="'+r.id+'"><div class="badge" style="background:'+((lvById(r.lv)||{}).color||"#0F5A45")+'">'+r.lv+'</div>'
+     +'<div class="grow"><div class="nm">'+esc(r.t)+'</div><div class="sub it">'+esc(r.it)+' · '+r.q.length+' أسئلة</div></div></div>';
+   }).join("")+'</div>';
+}
+function readView(){
+ var r=(window.READS||[]).filter(function(x){return x.id===V.a})[0];
+ if(!r)return readsView();
+ var head='<header class="top"><div class="brand"><button class="ib" data-act="go" data-arg="reads">→</button><div><b>'+esc(r.t)+'</b><small class="it">'+esc(r.it)+'</small></div></div>'
+  +'<button class="ver" data-act="readtr">'+(RD.tr?"إخفاء الترجمة":"الترجمة")+'</button></header>';
+ var body='<div class="card">'+r.p.map(function(x){
+   return '<p class="it" style="font-size:17px;line-height:1.7">'+esc(x[0])+'</p>'+(RD.tr?'<p class="muted">'+esc(x[1])+'</p>':'');
+  }).join('<div class="sep"></div>')+'</div>';
+ body+='<div class="card"><h2>أسئلة الفهم</h2>'+r.q.map(function(q,i){
+   var picked=RD.ans[i];
+   return '<div style="margin-bottom:14px"><div style="font-weight:700;margin-bottom:6px">'+(i+1)+'. '+esc(q.q)+'</div>'
+    +q.o.map(function(o,k){
+      var cls="qopt";
+      if(picked!==undefined){if(k===q.a)cls+=" ok";else if(k===picked)cls+=" no";}
+      return '<button class="'+cls+'" data-act="readpick" data-arg="'+i+':'+k+'">'+esc(o)+'</button>';
+     }).join("")
+    +(picked!==undefined?'<div class="exp">'+esc(q.e)+'</div>':'')+'</div>';
+  }).join("")+'</div>';
+ return head+body;
+}
 var VB={cur:null,pick:-1,ans:false,ok:0,n:0};
 function newVerb(){
  var V=window.VERBS||[],P=window.PRON||[];
@@ -363,6 +392,8 @@ function render(){
  else if(V.n==="dict")h=dictView();
  else if(V.n==="listen")h=listenView();
  else if(V.n==="verbs")h=verbsView();
+ else if(V.n==="reads")h=readsView();
+ else if(V.n==="read")h=readView();
  else h=home();
  app.innerHTML='<div class="tricolore"></div>'+h+(V.n==="lesson"?"":nav());
  document.body.className=S.set.dark?"dark":"";
@@ -389,6 +420,9 @@ app.addEventListener("click",function(e){
  else if(act==="dark"){S.set.dark=!S.set.dark;save();render()}
  else if(act==="rate"){S.set.rate=+a;save();render()}
  else if(act==="restart"){if(L)startLesson(L.les.id)}
+ else if(act==="read"){RD={tr:false,ans:{}};go("read",a)}
+ else if(act==="readtr"){RD.tr=!RD.tr;render()}
+ else if(act==="readpick"){var p2=a.split(":"),qi=+p2[0],ki=+p2[1];if(RD.ans[qi]!==undefined)return;RD.ans[qi]=ki;var rr=(window.READS||[]).filter(function(x){return x.id===V.a})[0];if(rr&&rr.q[qi].a===ki)addXp(3);render();}
  else if(act==="vbpick"){if(VB.ans)return;VB.pick=+a;VB.ans=true;VB.n++;if(VB.cur.opts[+a]===VB.cur.correct){VB.ok++;addXp(3)}render();}
  else if(act==="vbnext"){if(VB.n>=10){VB={cur:null,pick:-1,ans:false,ok:0,n:0};go("home");return}VB.cur=newVerb();VB.pick=-1;VB.ans=false;render();}
  else if(act==="playsent"){if(LSN.s)speak(LSN.s.t,1)}
