@@ -1,4 +1,4 @@
-var C="andiamo-v1.4";
+var C="andiamo-v1.5";
 var FILES=["./","./index.html","./style.css","./app.js","./manifest.json","./icon-192.png","./icon-512.png",
 "./data/a1.js","./data/a2.js","./data/b1.js","./data/b2.js","./data/c1.js","./data/c2.js","./data/changelog.js","./data/place.js","./data/ext1.js","./data/ext2.js"];
 self.addEventListener("install",function(e){

@@ -37,6 +37,10 @@ LV.forEach(function(l){
     });
   });
 });
+var SENT=[];
+LV.forEach(function(l){(l.lessons||[]).forEach(function(x){(x.d||[]).forEach(function(line){
+ var t=line[1];if(t&&t.length>8&&t.length<70&&/[a-z]/i.test(t))SENT.push({t:t,ar:line[2],lv:l.id,l:x.id});
+})})});
 function lvById(id){return LV.filter(function(l){return l.id===id})[0]}
 function lvDone(l){return l.lessons.filter(function(x){return S.done[x.id]}).length}
 function totalDone(){return LESSONS.filter(function(x){return S.done[x.id]}).length}
@@ -118,7 +122,7 @@ function home(){
  +'<div class="stat"><b>'+Object.keys(S.srs).length+'</b><span>كلمة للمراجعة</span></div></div>'
  +wordCard(dailyWord())
  +'<div class="card"><div class="row"><div class="grow"><h3 style="margin:0">مش عارف تبدأ منين؟</h3><div class="muted">12 سؤال يحدّدوا مستواك في دقيقتين</div></div><button class="ib" data-act="go" data-arg="place">اختبر نفسك</button></div></div>'
- +'<div class="row" style="margin:12px 0"><button class="btn alt" data-act="go" data-arg="dict" style="flex:1">القاموس</button><button class="btn alt" data-act="go" data-arg="review" style="flex:1">المراجعة</button></div>'
+ +'<div class="row" style="margin:12px 0"><button class="btn alt" data-act="go" data-arg="dict" style="flex:1">القاموس</button><button class="btn alt" data-act="go" data-arg="listen" style="flex:1">السماع</button><button class="btn alt" data-act="go" data-arg="review" style="flex:1">المراجعة</button></div>'
  +'<div class="card"><h2>المستويات</h2>'+LV.map(lvlRow).join("")+'</div>'
  +'<div class="foot">أنديامو v'+VER+' · تعليم الإيطالية بالعربي</div>';
 }
@@ -272,6 +276,29 @@ function placeResult(){
  }
  return {start:start,why:why};
 }
+var LSN={s:null,done:false,ok:false,typed:""};
+function norm(s){return String(s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[.,!?;:«»'"’]/g,"").replace(/\s+/g," ").trim()}
+function nextSent(){var pool=SENT.filter(function(x){return x.lv===nextLesson().lv});var arr=pool.length>4?pool:SENT;return arr[Math.floor(Math.random()*arr.length)]}
+function listenView(){
+ if(!SENT.length)return '<header class="top"><div class="brand"><button class="ib" data-act="go" data-arg="home">→</button><div><b>تمرين السماع</b></div></div></header><div class="card">لا يوجد محتوى.</div>';
+ if(!LSN.s)LSN.s=nextSent();
+ var s=LSN.s;
+ var head='<header class="top"><div class="brand"><button class="ib" data-act="go" data-arg="home">→</button><div><b>تمرين السماع</b><small>اسمع الجملة واكتبها</small></div></div></header>';
+ var body='<div class="card center"><div class="muted">'+s.lv+' · من درس «'+esc((LMAP[s.l]||{}).it||"")+'»</div>'
+  +'<button class="btn" data-act="playsent" style="margin:14px 0">'+ic("snd",18)+' اسمع الجملة</button>'
+  +'<div class="muted" style="font-size:12px">ينفع تسمعها كذا مرة. الأخطاء في الحروف المشددة والعلامات مش مؤثرة.</div></div>'
+  +'<div class="card"><input id="li" data-input="listen" value="'+esc(LSN.typed)+'" placeholder="اكتب اللي سمعته بالإيطالي" style="width:100%;border:1.5px solid var(--line);border-radius:12px;padding:12px;font-family:Georgia,serif;font-style:italic;font-size:16px;background:var(--bg);color:var(--ink)" dir="ltr">'
+  +'</div>';
+ if(!LSN.done){
+  body+='<button class="btn" data-act="checklisten">تحقّق</button>';
+ }else{
+  body+='<div class="card"><div class="center" style="font-size:20px;font-weight:800;color:'+(LSN.ok?"var(--ok)":"var(--bad)")+'">'+(LSN.ok?"صح ✓":"قريبة")+'</div>'
+   +'<div class="sep"></div><div class="muted">الجملة الصح</div><div class="it" style="font-size:18px;margin:4px 0">'+esc(s.t)+'</div>'
+   +'<div class="muted">'+esc(s.ar||"")+'</div></div>'
+   +'<button class="btn" data-act="nextlisten">جملة تانية ›</button>';
+ }
+ return head+body;
+}
 function dictRows(qs){
  var ks=Object.keys(WORD).filter(function(k){
   if(!qs)return true;var w=WORD[k];
@@ -306,6 +333,7 @@ function render(){
  else if(V.n==="changes")h=changes();
  else if(V.n==="place")h=placeView();
  else if(V.n==="dict")h=dictView();
+ else if(V.n==="listen")h=listenView();
  else h=home();
  app.innerHTML='<div class="tricolore"></div>'+h+(V.n==="lesson"?"":nav());
  document.body.className=S.set.dark?"dark":"";
@@ -332,14 +360,18 @@ app.addEventListener("click",function(e){
  else if(act==="dark"){S.set.dark=!S.set.dark;save();render()}
  else if(act==="rate"){S.set.rate=+a;save();render()}
  else if(act==="restart"){if(L)startLesson(L.les.id)}
+ else if(act==="playsent"){if(LSN.s)speak(LSN.s.t,1)}
+ else if(act==="checklisten"){var inp=document.getElementById("li");LSN.typed=inp?inp.value:"";LSN.done=true;LSN.ok=norm(LSN.typed)===norm(LSN.s.t);if(LSN.ok)addXp(4);render();}
+ else if(act==="nextlisten"){LSN={s:nextSent(),done:false,ok:false,typed:""};render();}
  else if(act==="placepick"){var Q=window.PLACE||[],qq=Q[PL.i];PL.ans[PL.i]=+a;if(PL.ans[PL.i]===qq.a)PL.correct++;PL.i++;if(PL.i>=Q.length)PL.done=true;render();}
  else if(act==="placereset"){PL={i:0,ans:[],correct:0,done:false};render()}
  else if(act==="startlevel"){S.start=a;save();go("level",a)}
  else if(act==="reset"){if(confirm("هتمسح كل تقدمك. متأكد؟")){try{localStorage.removeItem(LS)}catch(e){}load();go("home")}}
 });
 app.addEventListener("input",function(e){
- var el=e.target;if(!el||el.getAttribute("data-input")!=="dict")return;
- DQ=el.value;var box=document.getElementById("dlist");if(box)box.innerHTML=dictRows(DQ);
+ var el=e.target;if(!el)return;var k=el.getAttribute("data-input");
+ if(k==="dict"){DQ=el.value;var box=document.getElementById("dlist");if(box)box.innerHTML=dictRows(DQ);}
+ else if(k==="listen"){LSN.typed=el.value;}
 });
 render();
 })();
