@@ -249,6 +249,7 @@ function me(){
  +'<div class="row"><div class="grow">سرعة النطق</div>'
  +[0.7,1,1.2].map(function(r){return '<button class="ib" data-act="rate" data-arg="'+r+'" style="'+(S.set.rate===r?"border-color:var(--green);font-weight:700":"")+'">'+r+'×</button>'}).join(" ")+'</div>'
  +'</div>'
+ +badgesCard()
  +'<div class="card"><h2>عن التطبيق</h2><p class="muted">أنديامو — كورس إيطالي كامل بالعربي من A1 للإتقان C2. يعمل بدون إنترنت بعد أول فتح، والنطق بيستخدم صوت الجهاز الإيطالي.</p>'
  +'<p class="muted">المالك والمطوّر: محمد ماجد</p>'
  +'<button class="btn alt" data-act="go" data-arg="mist">دفتر أخطائي ('+Object.keys(S.miss).length+')</button><div style="height:8px"></div>'
@@ -414,7 +415,38 @@ function changes(){
  +'<div class="card">'+CH.map(function(c){return '<div class="chg"><b>v'+esc(c[0])+'</b><div>'+esc(c[1])+'</div></div>'}).join("")+'</div>';
 }
 
+var BADGES=[
+{id:"first",t:"أول خطوة",d:"خلّصت أول درس",x:10,ck:function(){return totalDone()>=1}},
+{id:"five",t:"ماشي بثبات",d:"5 دروس مكتملة",x:20,ck:function(){return totalDone()>=5}},
+{id:"ten",t:"نص الطريق",d:"10 دروس مكتملة",x:30,ck:function(){return totalDone()>=10}},
+{id:"all",t:"المنهج كامل",d:"كل الدروس الـ24",x:100,ck:function(){return totalDone()>=LESSONS.length}},
+{id:"lvl",t:"مستوى كامل",d:"خلّصت مستوى كامل",x:40,ck:function(){return LV.some(function(l){return l.lessons.every(function(x){return S.done[x.id]})})}},
+{id:"streak7",t:"أسبوع كامل",d:"7 أيام متتابعة",x:50,ck:function(){return (S.streak||0)>=7}},
+{id:"words100",t:"مئة كلمة",d:"100 كلمة في المراجعة",x:40,ck:function(){return Object.keys(S.srs).length>=100}},
+{id:"xp500",t:"500 نقطة",d:"وصلت 500 نقطة",x:0,ck:function(){return S.xp>=500}},
+{id:"place",t:"عارف مستواك",d:"عملت اختبار تحديد المستوى",x:15,ck:function(){return !!S.placed}},
+{id:"dict10",t:"باحث",d:"استخدمت القاموس",x:5,ck:function(){return !!S.usedDict}}
+];
+function checkBadges(){
+ S.badges=S.badges||{};var got=[];
+ BADGES.forEach(function(b){
+  if(!S.badges[b.id]&&b.ck()){S.badges[b.id]=1;S.xp+=b.x;got.push(b)}
+ });
+ if(got.length)save();
+ return got;
+}
+function badgesCard(){
+ S.badges=S.badges||{};
+ return '<div class="card"><h2>الأوسمة ('+Object.keys(S.badges).length+' من '+BADGES.length+')</h2>'
+  +BADGES.map(function(b){
+    var on=!!S.badges[b.id];
+    return '<div class="row" style="padding:8px 0;border-bottom:1px solid var(--line);opacity:'+(on?1:.55)+'">'
+     +'<div style="width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:'+(on?"var(--green)":"var(--line)")+';color:'+(on?"#fff":"var(--muted)")+';font-size:14px">'+(on?"✓":"•")+'</div>'
+     +'<div class="grow"><div style="font-weight:700;font-size:14px">'+esc(b.t)+'</div><div class="muted" style="font-size:12px">'+esc(b.d)+'</div></div></div>';
+   }).join("")+'</div>';
+}
 function render(){
+ checkBadges();
  var h="";
  if(V.n==="home")h=home();
  else if(V.n==="levels")h=levels();
@@ -471,11 +503,12 @@ app.addEventListener("click",function(e){
  else if(act==="nextlisten"){LSN={s:nextSent(),done:false,ok:false,typed:""};render();}
  else if(act==="placepick"){var Q=window.PLACE||[],qq=Q[PL.i];PL.ans[PL.i]=+a;if(PL.ans[PL.i]===qq.a)PL.correct++;PL.i++;if(PL.i>=Q.length)PL.done=true;render();}
  else if(act==="placereset"){PL={i:0,ans:[],correct:0,done:false};render()}
- else if(act==="startlevel"){S.start=a;save();go("level",a)}
+ else if(act==="startlevel"){S.start=a;S.placed=1;save();go("level",a)}
  else if(act==="reset"){if(confirm("هتمسح كل تقدمك. متأكد؟")){try{localStorage.removeItem(LS)}catch(e){}load();go("home")}}
 });
 app.addEventListener("input",function(e){
  var el=e.target;if(!el)return;var k=el.getAttribute("data-input");
+ if(k==="dict"&&!S.usedDict){S.usedDict=1;save()}
  if(k==="dict"){DQ=el.value;var box=document.getElementById("dlist");if(box)box.innerHTML=dictRows(DQ);}
  else if(k==="listen"){LSN.typed=el.value;}
 });
