@@ -87,8 +87,9 @@ function playSeq(lines,i){
 
 /* ---------- views ---------- */
 var V={n:"home",a:null}, RV={show:false}, L=null, PL={i:0,ans:[],correct:0,done:false,ord:null}, DQ="", DLV="all", DFAV=false, TR={ord:null,i:0,typed:"",done:false,ok:false,correct:0};
+var CH={st:"idle",left:60,score:0,q:null,ord:null,pick:-1,ans:false,timer:null,pool:[]};
 
-function go(n,a){V={n:n,a:a};RV.show=false;render();try{window.scrollTo(0,0)}catch(e){}}
+function go(n,a){if(n!=="challenge"){chStop();if(CH.st==="run")CH.st="idle"}V={n:n,a:a};RV.show=false;render();try{window.scrollTo(0,0)}catch(e){}}
 
 function ring(p){
  var r=32,c=2*Math.PI*r,off=c*(1-p/100);
@@ -143,6 +144,7 @@ function home(){
  +'<div class="row" style="margin:12px 0"><button class="btn alt" data-act="go" data-arg="phrase" style="flex:1">عبارات السفر</button><button class="btn alt" data-act="go" data-arg="num" style="flex:1">أرقام ووقت</button></div>'
  +'<div class="row" style="margin:12px 0"><button class="btn alt" data-act="go" data-arg="flash" style="flex:1">بطاقات المفردات</button><button class="btn alt" data-act="go" data-arg="build" style="flex:1">ركّب الجملة</button></div>'
  +'<div class="row" style="margin:12px 0"><button class="btn alt" data-act="go" data-arg="mix" style="flex:1">مراجعة سريعة</button><button class="btn alt" data-act="go" data-arg="trans" style="flex:1">ترجمة قصيرة</button></div>'
+ +'<div class="row" style="margin:12px 0"><button class="btn" data-act="go" data-arg="challenge" style="flex:1">تحدي الدقيقة · 60 ثانية</button></div>'
  +'<div class="card"><h2>المستويات</h2>'+LV.map(lvlRow).join("")+'</div>'
  +'<div class="sitefoot"><div class="mm sm">MM</div><div class="owner">ENG/ MOHAMED MAGED · OWNER &amp; DESIGNER</div><div class="foot" style="padding:0">أنديامو v'+VER+' · تعليم الإيطالية بالعربي</div></div>';
 }
@@ -513,7 +515,7 @@ function verbsView(){
 }
 var LSN={s:null,done:false,ok:false,typed:""};
 var BLD={s:null,toks:[],pool:[],picked:[],done:false,ok:false,n:0,okn:0};
-try{window.__dbg={bld:function(){return BLD}}}catch(e){}
+try{window.__dbg={bld:function(){return BLD},ch:function(){return CH}}}catch(e){}
 function norm(s){return String(s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[.,!?;:«»'"’]/g,"").replace(/\s+/g," ").trim()}
 function nextSent(){var pool=SENT.filter(function(x){return x.lv===nextLesson().lv});var arr=pool.length>4?pool:SENT;return arr[Math.floor(Math.random()*arr.length)]}
 function listenView(){
@@ -784,6 +786,38 @@ function mixView(){
   +(MX.ans?'<div class="exp">'+(MX.ord[MX.pick]===q.a?'\u0635\u062d':'\u0627\u0644\u0625\u062c\u0627\u0628\u0629 \u0627\u0644\u0635\u062d: '+esc(q.o[q.a]))+'</div>':'')+'</div>'
   +(MX.ans?'<button class="btn" data-act="mixnext">'+(MX.i+1<MX.tot?'\u0627\u0644\u0633\u0624\u0627\u0644 \u0627\u0644\u0644\u064a \u0628\u0639\u062f\u0647 \u203a':'\u0634\u0648\u0641 \u0627\u0644\u0646\u062a\u064a\u062c\u0629 \u203a')+'</button>':'');
 }
+function chPool(){var a=[];LESSONS.forEach(function(l){(l.q||[]).forEach(function(q){a.push({q:q,lv:l.id})})});return a}
+function chNext(){if(!CH.pool.length)CH.pool=chPool();var k=Math.floor(Math.random()*CH.pool.length);CH.q=CH.pool.splice(k,1)[0];CH.ord=order(CH.q.q.o.length);CH.pick=-1;CH.ans=false}
+function chStop(){if(CH.timer){clearInterval(CH.timer);CH.timer=null}}
+function chStart(){
+ chStop();CH.st="run";CH.left=60;CH.score=0;CH.pool=chPool();chNext();
+ go("challenge");
+ CH.timer=setInterval(function(){
+  if(CH.st!=="run"){chStop();return}
+  CH.left--;
+  var el=document.getElementById("chleft");
+  if(el)el.textContent=CH.left+" \u062b\u0627\u0646\u064a\u0629";
+  if(CH.left<=0){chStop();chEnd()}
+ },1000);
+}
+function chEnd(){CH.st="done";chStop();if(CH.score>(S.chBest||0)){S.chBest=CH.score;save()}if(CH.score>0)addXp(CH.score);render()}
+function chView(){
+ var head='<header class="top"><div class="brand"><button class="ib" data-act="go" data-arg="home">\u2192</button><div><b>\u062a\u062d\u062f\u064a \u0627\u0644\u062f\u0642\u064a\u0642\u0629</b><small>60 \u062b\u0627\u0646\u064a\u0629 \u0648\u0623\u0643\u062a\u0631 \u0625\u062c\u0627\u0628\u0627\u062a \u0635\u062d</small></div></div></header>';
+ var best=S.chBest||0;
+ if(CH.st!=="run"){
+  var res=CH.st==="done";
+  return head+'<div class="card center">'+(res?'<h2 style="font-size:40px;margin:6px 0">'+CH.score+'</h2><div class="muted">\u0625\u062c\u0627\u0628\u0629 \u0635\u062d \u0641\u064a 60 \u062b\u0627\u0646\u064a\u0629</div>':'<h2>\u0642\u062f \u0625\u064a\u0647 \u062a\u0642\u062f\u0631 \u062a\u062c\u0627\u0648\u0628 \u0635\u062d \u0641\u064a 60 \u062b\u0627\u0646\u064a\u0629\u061f</h2><p class="muted">\u0623\u0633\u0626\u0644\u0629 \u0639\u0634\u0648\u0627\u0626\u064a\u0629 \u0645\u0646 \u0643\u0644 \u0627\u0644\u0645\u0633\u062a\u0648\u064a\u0627\u062a\u060c \u0648\u0643\u0644 \u0625\u062c\u0627\u0628\u0629 \u0635\u062d \u0628\u0646\u0642\u0637\u0629. \u0627\u0644\u0639\u062f\u0651\u0627\u062f \u0645\u0634 \u0628\u064a\u0642\u0641 \u0644\u062d\u062f \u0645\u0627 \u062a\u062e\u0644\u0635 \u0627\u0644\u062f\u0642\u064a\u0642\u0629.</p>')
+   +'<div class="sep"></div><div class="muted">\u0623\u0641\u0636\u0644 \u0646\u062a\u064a\u062c\u0629: <b>'+best+'</b></div>'
+   +'<button class="btn" data-act="chstart" style="margin-top:12px">'+(res?'\u062a\u062d\u062f\u064a \u062a\u0627\u0646\u064a':'\u0627\u0628\u062f\u0623 \u0627\u0644\u062a\u062d\u062f\u064a')+'</button><div style="height:8px"></div>'
+   +'<button class="btn alt" data-act="go" data-arg="home">\u0631\u062c\u0648\u0639 \u0644\u0644\u0631\u0626\u064a\u0633\u064a\u0629</button></div>';
+ }
+ var q=CH.q.q;
+ return head+'<div class="card"><div class="row"><div class="grow"><b id="chleft">'+CH.left+' \u062b\u0627\u0646\u064a\u0629</b></div><div class="muted">\u0635\u062d <b>'+CH.score+'</b></div></div>'
+  +'<div class="bar" style="margin-top:8px"><i style="width:'+Math.round(100*CH.left/60)+'%"></i></div>'
+  +'<h2 style="margin:12px 0 4px;font-size:19px">'+esc(mix(q.q))+'</h2><div class="muted">'+CH.q.lv+'</div><div class="sep"></div>'
+  +CH.ord.map(function(oi,k){var cls="qopt";if(CH.ans){if(oi===q.a)cls+=" ok";else if(k===CH.pick)cls+=" no"}return '<button class="'+cls+'" data-act="chpick" data-arg="'+k+'">'+esc(q.o[oi])+'</button>'}).join("")
+  +'</div>';
+}
 function render(){
  checkBadges();
  var h="";
@@ -809,6 +843,7 @@ function render(){
  else if(V.n==="flash")h=flashView();
  else if(V.n==="build")h=bldView();
  else if(V.n==="mix")h=mixView();
+ else if(V.n==="challenge")h=chView();
  else if(V.n==="about")h=aboutView();
  else if(V.n==="trans")h=transView();
  else h=home();
@@ -856,6 +891,8 @@ app.addEventListener("click",function(e){
  else if(act==="bldcheck"){bldCheck();render()}
  else if(act==="bldnext"){bldNext();render()}
  else if(act==="bldretry"){BLD.picked=[];BLD.done=false;BLD.ok=false;render()}
+ else if(act==="chstart"){chStart()}
+ else if(act==="chpick"){if(CH.ans||CH.st!=="run")return;CH.pick=+a;CH.ans=true;var cok=CH.ord[+a]===CH.q.q.a;if(cok)CH.score++;rec(cok);render();setTimeout(function(){if(CH.st==="run"){chNext();render()}},700)}
  else if(act==="mixstart"){MX={on:true,tot:10,i:0,ok:0,q:null,ord:null,pick:-1,ans:false};mixNext();go("mix")}
  else if(act==="mixpick"){if(MX.ans)return;MX.pick=+a;MX.ans=true;var mok=MX.ord[+a]===MX.q.a;rec(mok);if(mok){MX.ok++;addXp(2)}render()}
  else if(act==="mixnext"){MX.i++;if(MX.i<MX.tot)mixNext();render()}
