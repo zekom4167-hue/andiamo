@@ -479,13 +479,16 @@ function readView(){
   }).join("")+'</div>';
  return head+body;
 }
-var VB={cur:null,pick:-1,ans:false,ok:0,n:0};
+var VB={cur:null,pick:-1,ans:false,ok:0,n:0,tense:"f"};
 function newVerb(){
- var V=window.VERBS||[],P=window.PRON||[];
+ var V=(window.VERBS||[]).filter(function(x){return x.f&&x.f.length===6});
+ var P=window.PRON||[],key=VB.tense||"f";
  var v=V[Math.floor(Math.random()*V.length)],pi=Math.floor(Math.random()*6);
- var correct=v.f[pi],opts=[correct];
+ var arr=v[key]||v.f;
+ var correct=arr[pi],opts=[correct];
  while(opts.length<3){
-  var cand=(Math.random()<.5)?v.f[Math.floor(Math.random()*6)]:V[Math.floor(Math.random()*V.length)].f[Math.floor(Math.random()*6)];
+  var w=(Math.random()<.5)?v:V[Math.floor(Math.random()*V.length)];
+  var cand=(w[key]||w.f)[Math.floor(Math.random()*6)];
   if(opts.indexOf(cand)<0)opts.push(cand);
  }
  opts.sort(function(){return Math.random()-.5});
@@ -494,8 +497,10 @@ function newVerb(){
 function verbsView(){
  if(!VB.cur)VB.cur=newVerb();
  var c=VB.cur;
- var head='<header class="top"><div class="brand"><button class="ib" data-act="go" data-arg="home">→</button><div><b>تصريف الأفعال</b><small>المضارع · 6 ضمائر</small></div></div></header>';
- return head+'<div class="card center"><div class="muted">الجولة: صح '+VB.ok+' من '+VB.n+'</div>'
+ var TN={f:"المضارع",pp:"الماضي القريب",fut:"المستقبل"};
+ var head='<header class="top"><div class="brand"><button class="ib" data-act="go" data-arg="home">→</button><div><b>تصريف الأفعال</b><small>'+(TN[VB.tense]||TN.f)+' · 6 ضمائر</small></div></div></header>';
+ var tabs='<div class="tabs">'+["f","pp","fut"].map(function(t){return '<span class="'+(VB.tense===t?"on":"")+'" data-act="vbtense" data-arg="'+t+'" style="cursor:pointer">'+TN[t]+'</span>'}).join("")+'</div>';
+ return head+tabs+'<div class="card center"><div class="muted">الجولة: صح '+VB.ok+' من '+VB.n+'</div>'
   +'<div class="big it" style="font-size:30px">'+esc(c.v)+'</div><div class="muted">'+esc(c.t)+'</div>'
   +'<div class="sep"></div><h2 style="margin:0" dir="ltr">'+esc(c.pr)+' + ?</h2></div>'
   +'<div class="card">'+c.opts.map(function(o,k){
@@ -861,6 +866,7 @@ app.addEventListener("click",function(e){
  else if(act==="readtr"){RD.tr=!RD.tr;render()}
  else if(act==="readpick"){var p2=a.split(":"),qi=+p2[0],ki=+p2[1];if(RD.ans[qi]!==undefined)return;RD.ans[qi]=ki;var rr=(window.READS||[]).filter(function(x){return x.id===V.a})[0];var rok=!!(rr&&rr.q[qi].a===ki);rec(rok);if(rok)addXp(3);render();}
  else if(act==="vbpick"){if(VB.ans)return;VB.pick=+a;VB.ans=true;VB.n++;var vok=VB.cur.opts[+a]===VB.cur.correct;rec(vok);if(vok){VB.ok++;addXp(3)}render();}
+ else if(act==="vbtense"){VB.tense=a;VB.cur=null;VB.pick=-1;VB.ans=false;render();}
  else if(act==="vbnext"){if(VB.n>=10){VB={cur:null,pick:-1,ans:false,ok:0,n:0};go("home");return}VB.cur=newVerb();VB.pick=-1;VB.ans=false;render();}
  else if(act==="playsent"){if(LSN.s)speak(LSN.s.t,1)}
  else if(act==="checklisten"){var inp=document.getElementById("li");LSN.typed=inp?inp.value:"";LSN.done=true;LSN.ok=norm(LSN.typed)===norm(LSN.s.t);rec(LSN.ok);if(LSN.ok)addXp(4);render();}
