@@ -74,7 +74,7 @@ function playSeq(lines,i){
 }
 
 /* ---------- views ---------- */
-var V={n:"home",a:null}, RV={show:false}, L=null, PL={i:0,ans:[],correct:0,done:false};
+var V={n:"home",a:null}, RV={show:false}, L=null, PL={i:0,ans:[],correct:0,done:false}, DQ="";
 
 function go(n,a){V={n:n,a:a};RV.show=false;render();try{window.scrollTo(0,0)}catch(e){}}
 
@@ -118,6 +118,7 @@ function home(){
  +'<div class="stat"><b>'+Object.keys(S.srs).length+'</b><span>كلمة للمراجعة</span></div></div>'
  +wordCard(dailyWord())
  +'<div class="card"><div class="row"><div class="grow"><h3 style="margin:0">مش عارف تبدأ منين؟</h3><div class="muted">12 سؤال يحدّدوا مستواك في دقيقتين</div></div><button class="ib" data-act="go" data-arg="place">اختبر نفسك</button></div></div>'
+ +'<div class="row" style="margin:12px 0"><button class="btn alt" data-act="go" data-arg="dict" style="flex:1">القاموس</button><button class="btn alt" data-act="go" data-arg="review" style="flex:1">المراجعة</button></div>'
  +'<div class="card"><h2>المستويات</h2>'+LV.map(lvlRow).join("")+'</div>'
  +'<div class="foot">أنديامو v'+VER+' · تعليم الإيطالية بالعربي</div>';
 }
@@ -271,6 +272,23 @@ function placeResult(){
  }
  return {start:start,why:why};
 }
+function dictRows(qs){
+ var ks=Object.keys(WORD).filter(function(k){
+  if(!qs)return true;var w=WORD[k];
+  return k.toLowerCase().indexOf(qs.toLowerCase())>=0||String(w.ar).indexOf(qs)>=0;
+ });
+ ks.sort(function(a,b){return a.toLowerCase()<b.toLowerCase()?-1:1});
+ var lim=ks.slice(0,80);
+ if(!ks.length)return '<div class="center muted" style="padding:18px 0">مفيش كلمة بالبحث ده. جرّب أول حرفين بس، أو اكتب المعنى بالعربي.</div>';
+ return '<div class="muted" style="margin-bottom:6px">'+ks.length+' كلمة</div>'
+  +lim.map(function(k){var w=WORD[k];return '<div class="vocab" data-act="lesson" data-arg="'+w.l+'"><div class="w it">'+esc(k)+'</div><div class="m">'+esc(w.ar)+' <span class="pill" style="font-size:10px">'+w.lv+'</span></div>'+'<button class="ib" data-act="play" data-arg="'+esc(k)+'">'+ic("snd",16)+'</button></div>'}).join("")
+  +(ks.length>lim.length?'<div class="muted center" style="margin-top:8px">… وكمان '+(ks.length-lim.length)+' كلمة، اكتب حاجة في البحث</div>':'');
+}
+function dictView(){
+ return '<header class="top"><div class="brand"><button class="ib" data-act="go" data-arg="home">→</button><div><b>القاموس</b><small>'+Object.keys(WORD).length+' كلمة من الكورس</small></div></div></header>'
+  +'<div class="card"><input id="dq" data-input="dict" value="'+esc(DQ)+'" placeholder="اكتب كلمة إيطالي أو معناها بالعربي" style="width:100%;border:1.5px solid var(--line);border-radius:12px;padding:12px;font-family:inherit;font-size:15px;background:var(--bg);color:var(--ink)">'
+  +'<div id="dlist" style="margin-top:10px">'+dictRows(DQ)+'</div></div>';
+}
 function changes(){
  var CH=window.CHANGES||[];
  return '<header class="top"><div class="brand"><button class="ib" data-act="go" data-arg="home">→</button><div><b>سجل التحديثات</b><small>v'+VER+'</small></div></div></header>'
@@ -287,6 +305,7 @@ function render(){
  else if(V.n==="me")h=me();
  else if(V.n==="changes")h=changes();
  else if(V.n==="place")h=placeView();
+ else if(V.n==="dict")h=dictView();
  else h=home();
  app.innerHTML='<div class="tricolore"></div>'+h+(V.n==="lesson"?"":nav());
  document.body.className=S.set.dark?"dark":"";
@@ -317,6 +336,10 @@ app.addEventListener("click",function(e){
  else if(act==="placereset"){PL={i:0,ans:[],correct:0,done:false};render()}
  else if(act==="startlevel"){S.start=a;save();go("level",a)}
  else if(act==="reset"){if(confirm("هتمسح كل تقدمك. متأكد؟")){try{localStorage.removeItem(LS)}catch(e){}load();go("home")}}
+});
+app.addEventListener("input",function(e){
+ var el=e.target;if(!el||el.getAttribute("data-input")!=="dict")return;
+ DQ=el.value;var box=document.getElementById("dlist");if(box)box.innerHTML=dictRows(DQ);
 });
 render();
 })();
