@@ -1,6 +1,6 @@
 window.DATA=window.DATA||[];
 window.DATA.push({id:"C1",name:"متقدم",it:"Avanzato",color:"#B33A2B",
-desc:"الافتراضات المعقّدة، الأسلوب الرسمي، والكتابة المهنية والأكاديمية.",
+desc:"الافتراضات المعقّدة، الأسلوب الرسمي، الكتابة المهنية والأكاديمية، والحكي الأدبي بالماضي البعيد.",
 lessons:[
 {id:"c1-1",t:"الافتراض غير الحقيقي (Periodo ipotetico)",it:"Il periodo ipotetico",
 v:[["se avessi","لو كان عندي"],["avrei","كنت سأفعل"],["qualora","في حال أن"],["a patto che","بشرط أن"],["altrimenti","وإلا"],["purché","شريطة أن"],["fosse","كان (congiuntivo)"],["in caso contrario","في الحالة المعاكسة"],["ammesso che","بافتراض أن"],["avessi potuto","لو كنت قدرت"]],
