@@ -27,6 +27,7 @@ function touch(){var t=today();if(S.last!==t){if(S.last&&dayNum(t)-dayNum(S.last
 function addXp(n){S.xp+=n;var t=today();S.daily[t]=(S.daily[t]||0)+n;touch()}
 load();
 
+(window.EXTRA||[]).forEach(function(e){LV.forEach(function(l){if(l.id===e.lv){(e.lessons||[]).forEach(function(x){l.lessons.push(x)})}})});
 var LESSONS=[],WORD={},LMAP={};
 LV.forEach(function(l){
   (l.lessons||[]).forEach(function(x){
