@@ -90,6 +90,7 @@ var V={n:"home",a:null}, RV={show:false}, L=null, PL={i:0,ans:[],correct:0,done:
 var CH={st:"idle",left:60,score:0,q:null,ord:null,pick:-1,ans:false,timer:null,pool:[]};
 var DG={lv:"all",id:null,ar:false};
 var GR={lv:"all",q:""};
+var WR={on:false,i:0,list:[],typed:"",done:false,ok:false,correct:0,lv:"all",tot:10};
 
 function go(n,a){if(n!=="challenge"){chStop();if(CH.st==="run")CH.st="idle"}V={n:n,a:a};RV.show=false;render();try{window.scrollTo(0,0)}catch(e){}}
 
@@ -517,7 +518,7 @@ function verbsView(){
 }
 var LSN={s:null,done:false,ok:false,typed:""};
 var BLD={s:null,toks:[],pool:[],picked:[],done:false,ok:false,n:0,okn:0};
-try{window.__dbg={bld:function(){return BLD},ch:function(){return CH}}}catch(e){}
+try{window.__dbg={bld:function(){return BLD},ch:function(){return CH},wr:function(){return WR}}}catch(e){}
 function norm(s){return String(s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[.,!?;:«»'"’]/g,"").replace(/\s+/g," ").trim()}
 function nextSent(){var pool=SENT.filter(function(x){return x.lv===nextLesson().lv});var arr=pool.length>4?pool:SENT;return arr[Math.floor(Math.random()*arr.length)]}
 function listenView(){
@@ -716,6 +717,7 @@ function flashView(){
   var lvs=[["all","\u0627\u0644\u0643\u0644"]].concat(LV.map(function(l){return [l.id,l.id+" \u00b7 "+l.name]}));
   return head+'<div class="card"><h2>\u0627\u062e\u062a\u0627\u0631 \u0627\u0644\u0645\u0633\u062a\u0648\u0649</h2><p class="muted">\u0627\u0644\u0628\u0637\u0627\u0642\u0627\u062a \u0628\u062a\u062a\u0642\u0644\u0628 \u0628\u0627\u0644\u0636\u063a\u0637 \u0639\u0644\u064a\u0647\u0627\u060c \u0648\u0627\u0644\u0643\u0644\u0645\u0629 \u0627\u0644\u0635\u0639\u0628\u0629 \u0628\u062a\u0631\u0648\u062d \u0644\u0644\u0645\u0631\u0627\u062c\u0639\u0629 \u0644\u0648\u062d\u062f\u0647\u0627.</p>'
    +lvs.map(function(x){return '<button class="btn '+(x[0]==="all"?"":"alt")+'" data-act="flashstart" data-arg="'+x[0]+'" style="margin-top:8px">'+esc(x[1])+'</button>'}).join("")
+   +'<div class="sep"></div><button class="btn" data-act="go" data-arg="write">اكتب الكلمة ✍ — اختبر نفسك من العربي</button>'
    +'</div>';
  }
  if(FC.i>=FC.list.length){
@@ -868,6 +870,41 @@ function gramView(){
  +'<input id="gq" data-input="gram" value="'+esc(GR.q)+'" placeholder="\u062f\u0648\u0651\u0631 \u0639\u0644\u0649 \u0642\u0627\u0639\u062f\u0629: imperfetto\u060c \u0627\u0644\u0636\u0645\u0627\u0626\u0631\u060c passato \u2026" style="width:100%;margin-top:12px;border:1.5px solid var(--line);border-radius:12px;padding:12px;font-family:inherit;font-size:15px;background:var(--bg);color:var(--ink)"></div>'
  +'<div id="glist">'+grRows()+'</div>';
 }
+function wrStart(lv){
+ var ks=Object.keys(WORD).filter(function(k){return lv==="all"||WORD[k].lv===lv});
+ var arr=ks.slice();for(var i=arr.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=arr[i];arr[i]=arr[j];arr[j]=t}
+ var pick=arr.slice(0,10).map(function(k){return WORD[k]});
+ WR={on:true,i:0,list:pick,typed:"",done:false,ok:false,correct:0,lv:lv||"all",tot:pick.length};
+ go("write");
+}
+function writeView(){
+ var head='<header class="top"><div class="brand"><button class="ib" data-act="go" data-arg="flash">\u2192</button><div><b>\u0627\u0643\u062a\u0628 \u0627\u0644\u0643\u0644\u0645\u0629</b><small>\u0627\u0644\u0645\u0639\u0646\u0649 \u0628\u0627\u0644\u0639\u0631\u0628\u064a \u0648\u0627\u0646\u062a \u062a\u0643\u062a\u0628\u0647\u0627 \u0628\u0627\u0644\u0625\u064a\u0637\u0627\u0644\u064a</small></div></div></header>';
+ if(!WR.on){
+  var lvs=[["all","\u0627\u0644\u0643\u0644"]].concat(LV.map(function(l){return [l.id,l.id+" \u00b7 "+l.name]}));
+  return head+'<div class="card"><h2>\u0627\u062e\u062a\u0627\u0631 \u0627\u0644\u0645\u0633\u062a\u0648\u0649</h2><p class="muted">10 \u0643\u0644\u0645\u0627\u062a \u0628\u0627\u0644\u0639\u0634\u0648\u0627\u0626\u064a\u0629\u060c \u062a\u0634\u0648\u0641 \u0627\u0644\u0645\u0639\u0646\u0649 \u0628\u0627\u0644\u0639\u0631\u0628\u064a \u0648\u062a\u0643\u062a\u0628 \u0627\u0644\u0643\u0644\u0645\u0629 \u0628\u0627\u0644\u0625\u064a\u0637\u0627\u0644\u064a. \u0627\u0644\u062d\u0631\u0648\u0641 \u0627\u0644\u0645\u0634\u062f\u062f\u0629 \u0648\u0627\u0644\u0639\u0644\u0627\u0645\u0627\u062a \u0645\u0634 \u0628\u062a\u0641\u0631\u0642 \u0641\u064a \u0627\u0644\u062a\u0635\u062d\u064a\u062d.</p>'
+   +lvs.map(function(x){return '<button class="btn '+(x[0]==="all"?"":"alt")+'" data-act="wstart" data-arg="'+x[0]+'" style="margin-top:8px">'+esc(x[1])+'</button>'}).join("")
+   +'</div>';
+ }
+ if(WR.i>=WR.list.length){
+  return head+'<div class="card center"><h2 style="font-size:30px;margin:6px 0">'+WR.correct+' / '+WR.list.length+'</h2><div class="muted">\u0643\u0644\u0645\u0627\u062a \u0635\u062d \u0645\u0646 \u0627\u0644\u062c\u0648\u0644\u0629</div>'
+   +'<div class="sep"></div><button class="btn" data-act="wstart" data-arg="'+WR.lv+'">\u062c\u0648\u0644\u0629 \u062c\u062f\u064a\u062f\u0629</button><div style="height:8px"></div>'
+   +'<button class="btn alt" data-act="go" data-arg="flash">\u0627\u0644\u0628\u0637\u0627\u0642\u0627\u062a</button></div>';
+ }
+ var w=WR.list[WR.i];
+ var body='<div class="card center"><div class="muted">\u0643\u0644\u0645\u0629 '+(WR.i+1)+' \u0645\u0646 '+WR.list.length+' \u00b7 \u0635\u062d '+WR.correct+'</div>'
+  +'<div style="font-size:26px;font-weight:700;margin:16px 0 4px">'+esc(w.ar)+'</div>'
+  +'<div class="muted" style="font-size:12px">\u0645\u0646 \u0645\u0633\u062a\u0648\u0649 '+w.lv+'</div></div>'
+  +'<div class="card"><input id="wr" data-input="write" value="'+esc(WR.typed)+'" placeholder="\u0627\u0643\u062a\u0628 \u0627\u0644\u0643\u0644\u0645\u0629 \u0628\u0627\u0644\u0625\u064a\u0637\u0627\u0644\u064a" style="width:100%;border:1.5px solid var(--line);border-radius:12px;padding:12px;font-family:Georgia,serif;font-style:italic;font-size:16px;background:var(--bg);color:var(--ink)" dir="ltr"></div>';
+ if(!WR.done){
+  body+='<button class="btn" data-act="checkwrite">\u062a\u062d\u0642\u0651\u0642</button>';
+ }else{
+  body+='<div class="card"><div class="center" style="font-size:20px;font-weight:800;color:'+(WR.ok?"var(--ok)":"var(--bad)")+'">'+(WR.ok?"\u0635\u062d \u2713":"\u0627\u0644\u0635\u062d: "+esc(w.it))+'</div>'
+   +'<div class="sep"></div><div class="row"><div class="grow it" style="font-size:18px" dir="ltr">'+esc(w.it)+'</div><button class="ib" data-act="play" data-arg="'+esc(w.it)+'">'+ic("snd",18)+'</button></div>'
+   +'<div class="muted">'+esc(w.ar)+'</div></div>'
+   +'<button class="btn" data-act="nextwrite">\u0643\u0644\u0645\u0629 \u062a\u0627\u0646\u064a\u0629 \u203a</button>';
+ }
+ return head+body;
+}
 function render(){
  checkBadges();
  var h="";
@@ -895,6 +932,7 @@ function render(){
  else if(V.n==="mix")h=mixView();
  else if(V.n==="challenge")h=chView();
  else if(V.n==="gram")h=gramView();
+ else if(V.n==="write")h=writeView();
  else if(V.n==="dlg")h=dlgView();
  else if(V.n==="dlgx")h=dlgDetail();
  else if(V.n==="about")h=aboutView();
@@ -944,6 +982,9 @@ app.addEventListener("click",function(e){
  else if(act==="bldcheck"){bldCheck();render()}
  else if(act==="bldnext"){bldNext();render()}
  else if(act==="bldretry"){BLD.picked=[];BLD.done=false;BLD.ok=false;render()}
+ else if(act==="wstart"){wrStart(a)}
+ else if(act==="checkwrite"){var wi=document.getElementById("wr");WR.typed=wi?wi.value:"";var ww=WR.list[WR.i];WR.done=true;WR.ok=norm(WR.typed)===norm(ww.it);rec(WR.ok);if(WR.ok){WR.correct++;addXp(2)}else{S.miss["\u0643\u0644\u0645\u0629: "+ww.it]=1;save()}render()}
+ else if(act==="nextwrite"){WR.i++;WR.typed="";WR.done=false;WR.ok=false;render();try{window.scrollTo(0,0)}catch(e){}}
  else if(act==="grlv"){GR.lv=a;render()}
  else if(act==="dglv"){DG.lv=a;render()}
  else if(act==="dlopen"){DG.id=a;DG.ar=true;go("dlgx")}
@@ -985,6 +1026,7 @@ app.addEventListener("input",function(e){
  if(k==="dict"&&!S.usedDict){S.usedDict=1;save()}
  if(k==="dict"){DQ=el.value;var box=document.getElementById("dlist");if(box)box.innerHTML=dictRows(DQ);}
  else if(k==="gram"){GR.q=el.value;var gl=document.getElementById("glist");if(gl)gl.innerHTML=grRows();}
+ else if(k==="write"){WR.typed=el.value;}
  else if(k==="listen"){LSN.typed=el.value;}
  else if(k==="trans"){TR.typed=el.value;}
 });
