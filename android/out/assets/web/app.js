@@ -88,6 +88,7 @@ function playSeq(lines,i){
 /* ---------- views ---------- */
 var V={n:"home",a:null}, RV={show:false}, L=null, PL={i:0,ans:[],correct:0,done:false,ord:null}, DQ="", DLV="all", DFAV=false, TR={ord:null,i:0,typed:"",done:false,ok:false,correct:0};
 var CH={st:"idle",left:60,score:0,q:null,ord:null,pick:-1,ans:false,timer:null,pool:[]};
+var DG={lv:"all",id:null,ar:false};
 
 function go(n,a){if(n!=="challenge"){chStop();if(CH.st==="run")CH.st="idle"}V={n:n,a:a};RV.show=false;render();try{window.scrollTo(0,0)}catch(e){}}
 
@@ -140,7 +141,7 @@ function home(){
  +wordCard(dailyWord())
  +'<div class="card"><div class="row"><div class="grow"><h3 style="margin:0">مش عارف تبدأ منين؟</h3><div class="muted">12 سؤال يحدّدوا مستواك في دقيقتين</div></div><button class="ib" data-act="go" data-arg="place">اختبر نفسك</button></div></div>'
  +'<div class="row" style="margin:12px 0"><button class="btn alt" data-act="go" data-arg="dict" style="flex:1">القاموس</button><button class="btn alt" data-act="go" data-arg="listen" style="flex:1">السماع</button><button class="btn alt" data-act="go" data-arg="review" style="flex:1">المراجعة</button></div>'
- +'<div class="row" style="margin:12px 0"><button class="btn alt" data-act="go" data-arg="verbs" style="flex:1">تصريف الأفعال</button><button class="btn alt" data-act="go" data-arg="reads" style="flex:1">القراءات</button></div>'
+ +'<div class="row" style="margin:12px 0"><button class="btn alt" data-act="go" data-arg="verbs" style="flex:1">تصريف الأفعال</button><button class="btn alt" data-act="go" data-arg="reads" style="flex:1">القراءات</button><button class="btn alt" data-act="go" data-arg="dlg" style="flex:1">الحوارات</button></div>'
  +'<div class="row" style="margin:12px 0"><button class="btn alt" data-act="go" data-arg="phrase" style="flex:1">عبارات السفر</button><button class="btn alt" data-act="go" data-arg="num" style="flex:1">أرقام ووقت</button></div>'
  +'<div class="row" style="margin:12px 0"><button class="btn alt" data-act="go" data-arg="flash" style="flex:1">بطاقات المفردات</button><button class="btn alt" data-act="go" data-arg="build" style="flex:1">ركّب الجملة</button></div>'
  +'<div class="row" style="margin:12px 0"><button class="btn alt" data-act="go" data-arg="mix" style="flex:1">مراجعة سريعة</button><button class="btn alt" data-act="go" data-arg="trans" style="flex:1">ترجمة قصيرة</button></div>'
@@ -818,6 +819,26 @@ function chView(){
   +CH.ord.map(function(oi,k){var cls="qopt";if(CH.ans){if(oi===q.a)cls+=" ok";else if(k===CH.pick)cls+=" no"}return '<button class="'+cls+'" data-act="chpick" data-arg="'+k+'">'+esc(q.o[oi])+'</button>'}).join("")
   +'</div>';
 }
+function dlgLessons(){var out=[];LV.forEach(function(l){(l.lessons||[]).forEach(function(x){if(x.d&&x.d.length)out.push(x)})});return out}
+function dlgView(){
+ var all=dlgLessons();
+ var list=all.filter(function(x){return DG.lv==="all"||x.lv===DG.lv});
+ var head='<header class="top"><div class="brand"><button class="ib" data-act="go" data-arg="home">\u2192</button><div><b>\u0627\u0644\u062d\u0648\u0627\u0631\u0627\u062a</b><small>'+all.length+' \u062d\u0648\u0627\u0631 \u0628\u0627\u0644\u0646\u0637\u0642 \u0648\u0627\u0644\u062a\u0631\u062c\u0645\u0629</small></div></div></header>';
+ var chips='<div class="card"><div class="row" style="flex-wrap:wrap">'+['all','A1','A2','B1','B2','C1','C2'].map(function(x){return '<button class="btn '+(DG.lv===x?'':'alt')+'" style="flex:1;padding:8px 0;font-size:13px;min-width:0" data-act="dglv" data-arg="'+x+'" aria-pressed="'+(DG.lv===x?'true':'false')+'">'+(x==='all'?'\u0627\u0644\u0643\u0644':x)+'</button>'}).join('')+'</div><div class="muted" style="margin-top:10px">\u0627\u0641\u062a\u062d \u0623\u064a \u062d\u0648\u0627\u0631\u060c \u0627\u0633\u0645\u0639 \u0627\u0644\u0633\u0637\u0631 \u0628\u0627\u0644\u0633\u0637\u0631\u060c \u0648\u0627\u062e\u0641\u064a \u0627\u0644\u062a\u0631\u062c\u0645\u0629 \u0644\u0648 \u0639\u0627\u064a\u0632 \u062a\u062a\u062f\u0631\u0628 \u0639\u0644\u0649 \u0627\u0644\u0633\u0645\u0639.</div></div>';
+ return head+chips+'<div class="card">'+list.map(function(x){
+   var c=(lvById(x.lv)||{}).color||"#0F5A45";
+   return '<div class="lvl" data-act="dlopen" data-arg="'+x.id+'"><div class="badge" style="background:'+c+'">'+x.lv+'</div><div class="grow"><div class="nm">'+esc(x.t)+'</div><div class="sub it">'+esc(x.it)+' \u00b7 '+x.d.length+' \u062c\u0645\u0644</div></div></div>';
+ }).join("")+'</div>';
+}
+function dlgDetail(){
+ var les=LMAP[DG.id];if(!les)return dlgView();
+ var head='<header class="top"><div class="brand"><button class="ib" data-act="go" data-arg="dlg">\u2192</button><div><b>'+esc(les.t)+'</b><small class="it">'+esc(les.it)+'</small></div></div></header>';
+ return head+'<div class="card"><div class="row"><button class="btn alt" data-act="dlplay">\u25b6 \u0627\u0633\u0645\u0639 \u0627\u0644\u062d\u0648\u0627\u0631 \u0643\u0644\u0647</button><button class="btn alt" data-act="dlar" aria-pressed="'+(DG.ar?'true':'false')+'">'+(DG.ar?'\u0625\u062e\u0641\u0627\u0621 \u0627\u0644\u062a\u0631\u062c\u0645\u0629':'\u0625\u0638\u0647\u0627\u0631 \u0627\u0644\u062a\u0631\u062c\u0645\u0629')+'</button></div>'
+  +(DG.ar?'':'<div class="muted" style="margin-top:10px">\u0627\u0644\u062a\u0631\u062c\u0645\u0629 \u0645\u062e\u0641\u064a\u0629 \u2014 \u0627\u0633\u0645\u0639 \u0648\u062d\u0627\u0648\u0644 \u062a\u0641\u0647\u0645 \u0627\u0644\u0645\u0639\u0646\u0649 \u0627\u0644\u0623\u0648\u0644.</div>')
+  +'<div class="sep"></div>'
+  +les.d.map(function(x,i){return '<div class="dlg"><div class="who">'+esc(x[0])+'</div><div class="say"><div class="it">'+esc(mix(x[1]))+'</div>'+(DG.ar?'<div class="ar">'+esc(x[2])+'</div>':'')+'</div><button class="ib" data-act="dlplay1" data-arg="'+i+'">'+ic("snd",18)+'</button></div>'}).join("")
+  +'</div><button class="btn" data-act="go" data-arg="dlg">\u0643\u0644 \u0627\u0644\u062d\u0648\u0627\u0631\u0627\u062a \u203a</button>';
+}
 function render(){
  checkBadges();
  var h="";
@@ -844,6 +865,8 @@ function render(){
  else if(V.n==="build")h=bldView();
  else if(V.n==="mix")h=mixView();
  else if(V.n==="challenge")h=chView();
+ else if(V.n==="dlg")h=dlgView();
+ else if(V.n==="dlgx")h=dlgDetail();
  else if(V.n==="about")h=aboutView();
  else if(V.n==="trans")h=transView();
  else h=home();
@@ -891,6 +914,11 @@ app.addEventListener("click",function(e){
  else if(act==="bldcheck"){bldCheck();render()}
  else if(act==="bldnext"){bldNext();render()}
  else if(act==="bldretry"){BLD.picked=[];BLD.done=false;BLD.ok=false;render()}
+ else if(act==="dglv"){DG.lv=a;render()}
+ else if(act==="dlopen"){DG.id=a;DG.ar=true;go("dlgx")}
+ else if(act==="dlar"){DG.ar=!DG.ar;render()}
+ else if(act==="dlplay"){var dles=LMAP[DG.id];if(dles&&dles.d)playSeq(dles.d,0)}
+ else if(act==="dlplay1"){var dl2=LMAP[DG.id];if(dl2&&dl2.d&&dl2.d[+a])speak(dl2.d[+a][1],1)}
  else if(act==="chstart"){chStart()}
  else if(act==="chpick"){if(CH.ans||CH.st!=="run")return;CH.pick=+a;CH.ans=true;var cok=CH.ord[+a]===CH.q.q.a;if(cok)CH.score++;rec(cok);render();setTimeout(function(){if(CH.st==="run"){chNext();render()}},700)}
  else if(act==="mixstart"){MX={on:true,tot:10,i:0,ok:0,q:null,ord:null,pick:-1,ans:false};mixNext();go("mix")}
