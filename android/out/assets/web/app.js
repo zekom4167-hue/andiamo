@@ -5,7 +5,8 @@ var app=document.getElementById("app");
 function q(s,r){return (r||document).querySelector(s)}
 function order(n){var a=[];for(var i=0;i<n;i++)a.push(i);for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=a[i];a[i]=a[j];a[j]=t}return a}
 function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
-var IC={
+
+function mix(s){return String(s==null?"":s).replace(/[\u00AB\u201C"]?[A-Za-z\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u00FF][A-Za-z\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u00FF0-9\u2019'".,;:!?\u00AB\u00BB()\/\- ]*/g,function(m){var c=m.replace(/\s+$/,""),t=m.slice(c.length);return "\u2066"+c+"\u2069"+t})}var IC={
  home:'<path d="M3.5 11 12 3.5 20.5 11v9.5h-17z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>',
  book:'<path d="M4 4.5h6v15H4zM14 4.5h6v15h-6z" fill="none" stroke="currentColor" stroke-width="1.7"/>',
  rev:'<path d="M20 12a8 8 0 1 1-2.4-5.7M20.5 4.5v5h-5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>',
@@ -167,13 +168,13 @@ function lesson(){
    +'</div><button class="btn" data-act="next">القاعدة ›</button>';
  }else if(s===1){
   var g=l.g||{t:"",b:"",l:[],n:""};
-  body='<div class="card"><h2>'+esc(g.t)+'</h2><p>'+esc(g.b)+'</p><div class="gram"><ul>'
-   +(g.l||[]).map(function(x){return '<li>'+esc(x)+'</li>'}).join("")+'</ul></div>'
-   +(g.n?'<p class="muted" style="margin-top:10px">'+esc(g.n)+'</p>':'')+'</div>'
+  body='<div class="card"><h2>'+esc(g.t)+'</h2><p>'+esc(mix(g.b))+'</p><div class="gram"><ul>'
+   +(g.l||[]).map(function(x){return '<li>'+esc(mix(x))+'</li>'}).join("")+'</ul></div>'
+   +(g.n?'<p class="muted" style="margin-top:10px">'+esc(mix(g.n))+'</p>':'')+'</div>'
    +'<button class="btn" data-act="next">الحوار ›</button>';
  }else if(s===2){
   body='<div class="card"><h2>حوار: '+esc(l.it)+'</h2><button class="btn alt" data-act="playall">▶ اسمع الحوار كله</button><div class="sep"></div>'
-   +(l.d||[]).map(function(x,i){return '<div class="dlg"><div class="who">'+esc(x[0])+'</div><div class="say"><div class="it">'+esc(x[1])+'</div><div class="ar">'+esc(x[2])+'</div></div><button class="ib" data-act="play" data-arg="'+esc(x[1])+'">'+ic("snd",18)+'</button></div>'}).join("")
+   +(l.d||[]).map(function(x,i){return '<div class="dlg"><div class="who">'+esc(x[0])+'</div><div class="say"><div class="it">'+esc(mix(x[1]))+'</div><div class="ar">'+esc(x[2])+'</div></div><button class="ib" data-act="play" data-arg="'+esc(x[1])+'">'+ic("snd",18)+'</button></div>'}).join("")
    +'</div><button class="btn" data-act="next">التمرين ›</button>';
  }else if(s===3){
   var qs=l.q||[],cur=qs[L.qi];
@@ -185,14 +186,14 @@ function lesson(){
     L.opts=idx;
    }
    body='<div class="card"><div class="muted">سؤال '+(L.qi+1)+' من '+qs.length+' · صح '+L.correct+'</div>'
-    +'<h2 style="margin-top:6px">'+esc(cur.q)+'</h2>'
+    +'<h2 style="margin-top:6px">'+esc(mix(cur.q))+'</h2>'
     +L.opts.map(function(oi,k){
       var cls="qopt";
       if(L.answered){ if(oi===cur.a)cls+=" ok"; else if(k===L.picked)cls+=" no"; }
       else if(k===L.picked)cls+=" sel";
       return '<button class="'+cls+'" data-act="pick" data-arg="'+k+'">'+esc(cur.o[oi])+'</button>';
     }).join("")
-    +(L.answered?'<div class="exp">'+esc(cur.e)+'</div>':'')
+    +(L.answered?'<div class="exp">'+esc(mix(cur.e))+'</div>':'')
     +'</div>'
     +(L.answered?'<button class="btn" data-act="next">'+(L.qi+1<qs.length?"السؤال اللي بعده ›":"شوف النتيجة ›")+'</button>':'');
   }
@@ -273,7 +274,7 @@ function placeView(){
  var q=Q[PL.i];
  if(!PL.ord)PL.ord=order(q.o.length);
  return head+'<div class="card"><div class="muted">سؤال '+(PL.i+1)+' من '+Q.length+' · '+q.lv+'</div>'
-  +'<h2 style="margin-top:6px">'+esc(q.q)+'</h2>'
+  +'<h2 style="margin-top:6px">'+esc(mix(q.q))+'</h2>'
   +PL.ord.map(function(oi,k){return '<button class="qopt" data-act="placepick" data-arg="'+k+'">'+esc(q.o[oi])+'</button>'}).join("")
   +'</div>';
 }
@@ -312,10 +313,10 @@ function mistQuizView(){
  }
  var x=MQ.list[MQ.i],q=x.q;
  return '<header class="top"><div class="brand"><button class="ib" data-act="go" data-arg="mist">→</button><div><b>مراجعة الأخطاء</b><small>سؤال '+(MQ.i+1)+' من '+MQ.list.length+'</small></div></div></header>'
-  +'<div class="card"><h2>'+esc(q.q)+'</h2>'
+  +'<div class="card"><h2>'+esc(mix(q.q))+'</h2>'
   +(MQ.ord||(MQ.ord=order(q.o.length))).map(function(oi,k){var cls="qopt";if(MQ.ans){if(oi===q.a)cls+=" ok";else if(k===MQ.pick)cls+=" no";}else if(k===MQ.pick)cls+=" sel";
     return '<button class="'+cls+'" data-act="mistpick" data-arg="'+k+'">'+esc(q.o[oi])+'</button>'}).join("")
-  +(MQ.ans?'<div class="exp">'+esc(q.e)+'</div>':'')+'</div>'
+  +(MQ.ans?'<div class="exp">'+esc(mix(q.e))+'</div>':'')+'</div>'
   +(MQ.ans?'<button class="btn" data-act="mistnext">'+(MQ.i+1<MQ.list.length?"السؤال اللي بعده ›":"شوف النتيجة ›")+'</button>':'');
 }
 var EX={lv:null,qs:[],i:0,pick:-1,ans:false,ok:0};
@@ -338,10 +339,10 @@ function examView(){
  }
  var x=EX.qs[EX.i],q=x.q;
  return '<header class="top"><div class="brand"><button class="ib" data-act="go" data-arg="level:'+EX.lv+'">→</button><div><b>امتحان '+EX.lv+'</b><small>سؤال '+(EX.i+1)+' من '+EX.qs.length+'</small></div></div></header>'
-  +'<div class="card"><h2>'+esc(q.q)+'</h2>'
+  +'<div class="card"><h2>'+esc(mix(q.q))+'</h2>'
   +(EX.ord||(EX.ord=order(q.o.length))).map(function(oi,k){var cls="qopt";if(EX.ans){if(oi===q.a)cls+=" ok";else if(k===EX.pick)cls+=" no";}else if(k===EX.pick)cls+=" sel";
     return '<button class="'+cls+'" data-act="expick" data-arg="'+k+'">'+esc(q.o[oi])+'</button>'}).join("")
-  +(EX.ans?'<div class="exp">'+esc(q.e)+'</div>':'')+'</div>'
+  +(EX.ans?'<div class="exp">'+esc(mix(q.e))+'</div>':'')+'</div>'
   +(EX.ans?'<button class="btn" data-act="exnext">'+(EX.i+1<EX.qs.length?"السؤال اللي بعده ›":"شوف النتيجة ›")+'</button>':'');
 }
 var PH=0;
@@ -373,13 +374,13 @@ function readView(){
  body+='<div class="card"><h2>أسئلة الفهم</h2>'+r.q.map(function(q,i){
    var picked=RD.ans[i];
    RD.ord=RD.ord||{};if(!RD.ord[i])RD.ord[i]=order(q.o.length);
-   return '<div style="margin-bottom:14px"><div style="font-weight:700;margin-bottom:6px">'+(i+1)+'. '+esc(q.q)+'</div>'
+   return '<div style="margin-bottom:14px"><div style="font-weight:700;margin-bottom:6px">'+(i+1)+'. '+esc(mix(q.q))+'</div>'
     +RD.ord[i].map(function(oi,k){
       var cls="qopt";
       if(picked!==undefined){if(oi===q.a)cls+=" ok";else if(k===picked)cls+=" no";}
       return '<button class="'+cls+'" data-act="readpick" data-arg="'+i+':'+k+'">'+esc(q.o[oi])+'</button>';
      }).join("")
-    +(picked!==undefined?'<div class="exp">'+esc(q.e)+'</div>':'')+'</div>';
+    +(picked!==undefined?'<div class="exp">'+esc(mix(q.e))+'</div>':'')+'</div>';
   }).join("")+'</div>';
  return head+body;
 }
@@ -460,7 +461,7 @@ var BADGES=[
 {id:"first",t:"أول خطوة",d:"خلّصت أول درس",x:10,ck:function(){return totalDone()>=1}},
 {id:"five",t:"ماشي بثبات",d:"5 دروس مكتملة",x:20,ck:function(){return totalDone()>=5}},
 {id:"ten",t:"نص الطريق",d:"10 دروس مكتملة",x:30,ck:function(){return totalDone()>=10}},
-{id:"all",t:"المنهج كامل",d:"كل الدروس الـ24",x:100,ck:function(){return totalDone()>=LESSONS.length}},
+{id:"all",t:"المنهج كامل",d:"كل الدروس الـ"+LESSONS.length,x:100,ck:function(){return totalDone()>=LESSONS.length}},
 {id:"lvl",t:"مستوى كامل",d:"خلّصت مستوى كامل",x:40,ck:function(){return LV.some(function(l){return l.lessons.every(function(x){return S.done[x.id]})})}},
 {id:"streak7",t:"أسبوع كامل",d:"7 أيام متتابعة",x:50,ck:function(){return (S.streak||0)>=7}},
 {id:"words100",t:"مئة كلمة",d:"100 كلمة في المراجعة",x:40,ck:function(){return Object.keys(S.srs).length>=100}},
