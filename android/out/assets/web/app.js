@@ -89,6 +89,7 @@ function playSeq(lines,i){
 var V={n:"home",a:null}, RV={show:false}, L=null, PL={i:0,ans:[],correct:0,done:false,ord:null}, DQ="", DLV="all", DFAV=false, TR={ord:null,i:0,typed:"",done:false,ok:false,correct:0};
 var CH={st:"idle",left:60,score:0,q:null,ord:null,pick:-1,ans:false,timer:null,pool:[]};
 var DG={lv:"all",id:null,ar:false};
+var GR={lv:"all",q:""};
 
 function go(n,a){if(n!=="challenge"){chStop();if(CH.st==="run")CH.st="idle"}V={n:n,a:a};RV.show=false;render();try{window.scrollTo(0,0)}catch(e){}}
 
@@ -145,7 +146,7 @@ function home(){
  +'<div class="row" style="margin:12px 0"><button class="btn alt" data-act="go" data-arg="phrase" style="flex:1">عبارات السفر</button><button class="btn alt" data-act="go" data-arg="num" style="flex:1">أرقام ووقت</button></div>'
  +'<div class="row" style="margin:12px 0"><button class="btn alt" data-act="go" data-arg="flash" style="flex:1">بطاقات المفردات</button><button class="btn alt" data-act="go" data-arg="build" style="flex:1">ركّب الجملة</button></div>'
  +'<div class="row" style="margin:12px 0"><button class="btn alt" data-act="go" data-arg="mix" style="flex:1">مراجعة سريعة</button><button class="btn alt" data-act="go" data-arg="trans" style="flex:1">ترجمة قصيرة</button></div>'
- +'<div class="row" style="margin:12px 0"><button class="btn" data-act="go" data-arg="challenge" style="flex:1">تحدي الدقيقة · 60 ثانية</button></div>'
+ +'<div class="row" style="margin:12px 0"><button class="btn" data-act="go" data-arg="challenge" style="flex:1">تحدي الدقيقة · 60 ثانية</button><button class="btn alt" data-act="go" data-arg="gram" style="flex:1">ملخص القواعد</button></div>'
  +'<div class="card"><h2>المستويات</h2>'+LV.map(lvlRow).join("")+'</div>'
  +'<div class="sitefoot"><div class="mm sm">MM</div><div class="owner">ENG/ MOHAMED MAGED · OWNER &amp; DESIGNER</div><div class="foot" style="padding:0">أنديامو v'+VER+' · تعليم الإيطالية بالعربي</div></div>';
 }
@@ -184,7 +185,7 @@ function lesson(){
  }else if(s===1){
   var g=l.g||{t:"",b:"",l:[],n:""};
   body='<div class="card"><h2>'+esc(g.t)+'</h2><p>'+esc(mix(g.b))+'</p><div class="gram"><ul>'
-   +(g.l||[]).map(function(x){var z=String(x),k=z.indexOf(" \u2014 ");if(k>0){return '<li><span class="it" dir="ltr" style="display:block;font-size:14px">'+esc(z.slice(0,k))+'</span><span class="muted">'+esc(z.slice(k+3))+'</span></li>'}return '<li dir="auto">'+esc(mix(z))+'</li>'}).join("")+'</ul></div>'
+   +(g.l||[]).map(liHtml).join("")+'</ul></div>'
    +(g.n?'<p class="muted" style="margin-top:10px">'+esc(mix(g.n))+'</p>':'')+'</div>'
    +'<button class="btn" data-act="next">الحوار ›</button>';
  }else if(s===2){
@@ -839,6 +840,34 @@ function dlgDetail(){
   +les.d.map(function(x,i){return '<div class="dlg"><div class="who">'+esc(x[0])+'</div><div class="say"><div class="it">'+esc(mix(x[1]))+'</div>'+(DG.ar?'<div class="ar">'+esc(x[2])+'</div>':'')+'</div><button class="ib" data-act="dlplay1" data-arg="'+i+'">'+ic("snd",18)+'</button></div>'}).join("")
   +'</div><button class="btn" data-act="go" data-arg="dlg">\u0643\u0644 \u0627\u0644\u062d\u0648\u0627\u0631\u0627\u062a \u203a</button>';
 }
+function liHtml(x){var z=String(x),k=z.indexOf(" \u2014 ");if(k>0){return '<li><span class="it" dir="ltr" style="display:block;font-size:14px">'+esc(z.slice(0,k))+'</span><span class="muted">'+esc(z.slice(k+3))+'</span></li>'}return '<li dir="auto">'+esc(mix(z))+'</li>'}
+function grRows(){
+ var q=GR.q?String(GR.q).toLowerCase():"",out=[];
+ LV.forEach(function(l){
+  if(GR.lv!=="all"&&GR.lv!==l.id)return;
+  (l.lessons||[]).forEach(function(x){
+   var g=x.g;if(!g)return;
+   var hay=(x.t+" "+x.it+" "+(g.t||"")+" "+(g.b||"")+" "+(g.n||"")+" "+(g.l||[]).join(" ")).toLowerCase();
+   if(q&&hay.indexOf(q)<0)return;
+   out.push({l:l,x:x,g:g});
+  });
+ });
+ if(!out.length)return '<div class="card center muted">\u0645\u0641\u064a\u0634 \u0642\u0627\u0639\u062f\u0629 \u0628\u0627\u0644\u0628\u062d\u062b \u062f\u0647. \u062c\u0631\u0651\u0628 \u0643\u0644\u0645\u0629 \u062a\u0627\u0646\u064a\u0629 \u0623\u0648 \u0627\u062e\u062a\u0627\u0631 \u00ab\u0627\u0644\u0643\u0644\u00bb.</div>';
+ return out.map(function(o){
+  var g=o.g;
+  return '<div class="card"><div class="row"><div class="badge" style="background:'+o.l.color+'">'+o.l.id+'</div><div class="grow"><b style="font-size:14px">'+esc(g.t||o.x.t)+'</b><div class="muted it" style="font-size:12px">'+esc(o.x.it)+'</div></div><button class="ib" data-act="lesson" data-arg="'+o.x.id+'">\u2192</button></div>'
+   +'<div class="sep"></div><p style="margin:0 0 8px">'+esc(mix(g.b||""))+'</p>'
+   +((g.l||[]).length?'<div class="gram"><ul>'+g.l.map(liHtml).join("")+'</ul></div>':'')
+   +(g.n?'<p class="muted" style="margin-top:10px">'+esc(mix(g.n))+'</p>':'')
+   +'</div>';
+ }).join("");
+}
+function gramView(){
+ return '<header class="top"><div class="brand"><button class="ib" data-act="go" data-arg="home">\u2192</button><div><b>\u0645\u0644\u062e\u0635 \u0627\u0644\u0642\u0648\u0627\u0639\u062f</b><small>\u0643\u0644 \u0642\u0648\u0627\u0639\u062f \u0627\u0644\u0643\u0648\u0631\u0633 \u0641\u064a \u0645\u0643\u0627\u0646 \u0648\u0627\u062d\u062f</small></div></div></header>'
+ +'<div class="card"><div class="row">'+['all','A1','A2','B1','B2','C1','C2'].map(function(x){return '<button class="btn '+(GR.lv===x?'':'alt')+'" style="flex:1;padding:8px 0;font-size:13px;min-width:0" data-act="grlv" data-arg="'+x+'" aria-pressed="'+(GR.lv===x?'true':'false')+'">'+(x==='all'?'\u0627\u0644\u0643\u0644':x)+'</button>'}).join('')+'</div>'
+ +'<input id="gq" data-input="gram" value="'+esc(GR.q)+'" placeholder="\u062f\u0648\u0651\u0631 \u0639\u0644\u0649 \u0642\u0627\u0639\u062f\u0629: imperfetto\u060c \u0627\u0644\u0636\u0645\u0627\u0626\u0631\u060c passato \u2026" style="width:100%;margin-top:12px;border:1.5px solid var(--line);border-radius:12px;padding:12px;font-family:inherit;font-size:15px;background:var(--bg);color:var(--ink)"></div>'
+ +'<div id="glist">'+grRows()+'</div>';
+}
 function render(){
  checkBadges();
  var h="";
@@ -865,6 +894,7 @@ function render(){
  else if(V.n==="build")h=bldView();
  else if(V.n==="mix")h=mixView();
  else if(V.n==="challenge")h=chView();
+ else if(V.n==="gram")h=gramView();
  else if(V.n==="dlg")h=dlgView();
  else if(V.n==="dlgx")h=dlgDetail();
  else if(V.n==="about")h=aboutView();
@@ -914,6 +944,7 @@ app.addEventListener("click",function(e){
  else if(act==="bldcheck"){bldCheck();render()}
  else if(act==="bldnext"){bldNext();render()}
  else if(act==="bldretry"){BLD.picked=[];BLD.done=false;BLD.ok=false;render()}
+ else if(act==="grlv"){GR.lv=a;render()}
  else if(act==="dglv"){DG.lv=a;render()}
  else if(act==="dlopen"){DG.id=a;DG.ar=true;go("dlgx")}
  else if(act==="dlar"){DG.ar=!DG.ar;render()}
@@ -953,6 +984,7 @@ app.addEventListener("input",function(e){
  var el=e.target;if(!el)return;var k=el.getAttribute("data-input");
  if(k==="dict"&&!S.usedDict){S.usedDict=1;save()}
  if(k==="dict"){DQ=el.value;var box=document.getElementById("dlist");if(box)box.innerHTML=dictRows(DQ);}
+ else if(k==="gram"){GR.q=el.value;var gl=document.getElementById("glist");if(gl)gl.innerHTML=grRows();}
  else if(k==="listen"){LSN.typed=el.value;}
  else if(k==="trans"){TR.typed=el.value;}
 });
