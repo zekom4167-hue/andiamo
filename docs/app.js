@@ -154,6 +154,7 @@ function home(){
  +'<div class="row" style="margin:12px 0"><button class="btn alt" data-act="go" data-arg="flash" style="flex:1">بطاقات المفردات</button><button class="btn alt" data-act="go" data-arg="build" style="flex:1">ركّب الجملة</button></div>'
  +'<div class="row" style="margin:12px 0"><button class="btn alt" data-act="go" data-arg="mix" style="flex:1">مراجعة سريعة</button><button class="btn alt" data-act="go" data-arg="trans" style="flex:1">ترجمة قصيرة</button></div>'
  +'<div class="row" style="margin:12px 0"><button class="btn" data-act="go" data-arg="challenge" style="flex:1">تحدي الوقت · 60 ثانية أو 3 دقايق</button><button class="btn alt" data-act="go" data-arg="gram" style="flex:1">ملخص القواعد</button></div>'
+ +'<div class="row" style="margin:12px 0"><button class="btn" data-act="go" data-arg="prep" style="flex:1">مراجعة قبل الامتحان</button><button class="btn alt" data-act="go" data-arg="mist" style="flex:1">دفتر أخطائي</button></div>'
  +'<div class="card"><h2>المستويات</h2>'+LV.map(lvlRow).join("")+'</div>'
  +'<div class="sitefoot"><div class="mm sm">MM</div><div class="owner">ENG/ MOHAMED MAGED · OWNER &amp; DESIGNER</div><div class="foot" style="padding:0">أنديامو v'+VER+' · تعليم الإيطالية بالعربي</div></div>';
 }
@@ -884,6 +885,77 @@ function chView(){
   +CH.ord.map(function(oi,k){var cls="qopt";if(CH.ans){if(oi===q.a)cls+=" ok";else if(k===CH.pick)cls+=" no"}return '<button class="'+cls+'" data-act="chpick" data-arg="'+k+'">'+esc(q.o[oi])+'</button>'}).join("")
   +'</div>';
 }
+var EP={on:false,lv:"all",i:0,ok:0,list:[],ans:false,pick:-1,ord:null,byLes:{},st:"idle"};
+var EPLVA={all:"كل المستويات",A1:"A1",A2:"A2",B1:"B1",B2:"B2",C1:"C1",C2:"C2"};
+function epPool(lv){
+ var out=[];
+ LESSONS.forEach(function(l){
+  if(lv!=="all"&&l.lv!==lv)return;
+  (l.q||[]).forEach(function(q){out.push({q:q,lv:l.lv,les:l.id,lesT:l.t})});
+ });
+ return out;
+}
+function epShuffle(a){for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=a[i];a[i]=a[j];a[j]=t}return a}
+function epStart(lv){
+ lv=lv||"all";
+ var pool=epPool(lv),picked=[],seen={};
+ function add(list,n){
+  epShuffle(list.slice()).forEach(function(x){
+   if(n<=0||!x||!x.q||seen[x.q.q])return;
+   seen[x.q.q]=1;picked.push(x);n--;
+  });
+ }
+ var mistakes=mistList().filter(function(x){return lv==="all"||x.lv===lv}).map(function(x){return {q:x.q,lv:x.lv,les:x.l,lesT:x.t}});
+ add(mistakes,5);
+ add(pool.filter(function(x){return !S.done[x.les]}),7);
+ add(pool,15);
+ EP={on:true,lv:lv,i:0,ok:0,list:picked.slice(0,15),ans:false,pick:-1,ord:null,byLes:{},st:"run"};
+ if(!EP.list.length){EP.st="idle";go("prep");return}
+ epNext();go("prep");
+}
+function epNext(){var x=EP.list[EP.i];if(!x){EP.st="done";return}EP.ord=order(x.q.o.length);EP.ans=false;EP.pick=-1}
+function epAnswer(k){
+ if(EP.ans||EP.st!=="run")return;
+ var x=EP.list[EP.i];EP.pick=k;EP.ans=true;
+ var okk=EP.ord[k]===x.q.a;rec(okk);
+ var b=EP.byLes[x.les]||(EP.byLes[x.les]={ok:0,n:0,t:x.lesT,lv:x.lv});b.n++;
+ if(okk){EP.ok++;b.ok++;addXp(2)}else{S.miss[x.q.q]=1;save()}
+ render();
+}
+function epNextQ(){
+ EP.i++;
+ if(EP.i>=EP.list.length){EP.st="done";epFinish();render();return}
+ epNext();render();try{window.scrollTo(0,0)}catch(e){}
+}
+function epFinish(){
+ var pct=EP.list.length?Math.round(100*EP.ok/EP.list.length):0;
+ S.epBest=S.epBest||{};
+ if(pct>(S.epBest[EP.lv]||0)){S.epBest[EP.lv]=pct;save()}
+}
+function epWeak(){
+ return Object.keys(EP.byLes).map(function(k){var v=EP.byLes[k];return {id:k,t:v.t,lv:v.lv,ok:v.ok,n:v.n,r:v.n?v.ok/v.n:0}}).filter(function(x){return x.r<1}).sort(function(a,b){return a.r-b.r}).slice(0,3);
+}
+function epView(){
+ var head='<header class="top"><div class="brand"><button class="ib" data-act="go" data-arg="home">→</button><div><b>مراجعة قبل الامتحان</b><small>15 سؤال على مستواك + أخطاءك القديمة</small></div></div></header>';
+ var best=(S.epBest||{})[EP.lv]||0;
+ if(EP.st!=="run"){
+  var done=EP.st==="done",pct=EP.list.length?Math.round(100*EP.ok/EP.list.length):0,weak=epWeak();
+  return head+'<div class="card center">'+(done?'<h2 style="font-size:40px;margin:6px 0">'+pct+'%</h2><div class="muted">'+EP.ok+' من '+EP.list.length+' · '+EPLVA[EP.lv]+'</div>':'<h2>جاهز للامتحان؟</h2><p class="muted">15 سؤال من دروس المستوى اللي تختاره، وبيبدأ بالأسئلة اللي غلطت فيها والدروس اللي لسه مخلصتهاش.</p>')
+   +'<div class="sep"></div><div class="muted">أفضل نتيجة في '+EPLVA[EP.lv]+': <b>'+best+'%</b></div>'
+   +(done?'<div class="muted" style="margin-top:8px;font-size:13px">'+(pct>=80?'مستوى مطمئن — راجع الأخطاء بس وخلاص.':(pct>=60?'قريب — راجع الدروس الضعيفة تحت.':'محتاج مراجعة أعمق قبل الامتحان.'))+'</div>':'')
+   +(done&&weak.length?'<div class="sep"></div><div class="muted" style="margin-bottom:8px">أضعف الدروس</div>'+weak.map(function(x){return '<button class="btn alt" data-act="lesson" data-arg="'+x.id+'" style="margin-bottom:8px;display:flex;align-items:center;justify-content:space-between;gap:12px"><span style="flex:1;text-align:right">'+esc(x.t)+'</span><span dir="ltr" style="font-size:12px;opacity:.7">'+x.ok+'/'+x.n+'</span></button>'}).join(''):'')
+   +'<button class="btn" data-act="epstart" data-arg="'+EP.lv+'" style="margin-top:12px">'+(done?'مراجعة تانية':'ابدأ المراجعة')+'</button></div>'
+   +'<div class="card"><div class="muted" style="margin-bottom:6px">المستوى</div>'
+   +'<button class="btn '+(EP.lv==="all"?'':'alt')+'" data-act="eplv" data-arg="all" style="margin-bottom:8px" aria-pressed="'+(EP.lv==="all"?'true':'false')+'">كل المستويات</button>'
+   +'<div class="row">'+["A1","A2","B1","B2","C1","C2"].map(function(x){return '<button class="btn '+(EP.lv===x?'':'alt')+'" style="flex:1;padding:9px 0;font-size:13px" data-act="eplv" data-arg="'+x+'" aria-pressed="'+(EP.lv===x?'true':'false')+'">'+x+'</button>'}).join('')+'</div></div>';
+ }
+ var x=EP.list[EP.i],q=x.q;
+ return head+'<div class="card"><div class="muted">سؤال '+(EP.i+1)+' من '+EP.list.length+' · صح '+EP.ok+'</div>'
+  +'<h2 style="margin:8px 0 4px;font-size:19px">'+esc(mix(q.q))+'</h2><div class="muted">'+x.lv+' · '+esc(x.lesT||"")+'</div><div class="sep"></div>'
+  +EP.ord.map(function(oi,k){var cls="qopt";if(EP.ans){if(oi===q.a)cls+=" ok";else if(k===EP.pick)cls+=" no"}return '<button class="'+cls+'" data-act="eppick" data-arg="'+k+'">'+esc(q.o[oi])+'</button>'}).join("")
+  +(EP.ans?'<div class="exp">'+esc(q.e)+'</div>':'')+'</div>'
+  +(EP.ans?'<button class="btn" data-act="epnext">'+(EP.i+1<EP.list.length?'السؤال اللي بعده ›':'شوف النتيجة ›')+'</button>':'');
+}
 function dlgLessons(){var out=[];LV.forEach(function(l){(l.lessons||[]).forEach(function(x){if(x.d&&x.d.length)out.push(x)})});return out}
 function dlgView(){
  var all=dlgLessons();
@@ -993,6 +1065,7 @@ function render(){
  else if(V.n==="build")h=bldView();
  else if(V.n==="mix")h=mixView();
  else if(V.n==="challenge")h=chView();
+ else if(V.n==="prep")h=epView();
  else if(V.n==="gram")h=gramView();
  else if(V.n==="write")h=writeView();
  else if(V.n==="dlg")h=dlgView();
@@ -1053,6 +1126,10 @@ app.addEventListener("click",function(e){
  else if(act==="dlar"){DG.ar=!DG.ar;render()}
  else if(act==="dlplay"){var dles=LMAP[DG.id];if(dles&&dles.d)playSeq(dles.d,0)}
  else if(act==="dlplay1"){var dl2=LMAP[DG.id];if(dl2&&dl2.d&&dl2.d[+a])speak(dl2.d[+a][1],1)}
+ else if(act==="eplv"){EP.lv=a;if(EP.st==="done")EP.st="idle";render()}
+ else if(act==="epstart"){epStart(a||EP.lv)}
+ else if(act==="eppick"){epAnswer(+a)}
+ else if(act==="epnext"){epNextQ()}
  else if(act==="chsec"){CH.sec=+a;if(CH.st==="done")CH.st="idle";render()}
  else if(act==="chlv"){CH.lv=a;if(CH.st==="done")CH.st="idle";render()}
  else if(act==="chstart"){chStart()}
