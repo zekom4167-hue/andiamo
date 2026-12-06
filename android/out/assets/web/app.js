@@ -142,6 +142,7 @@ function home(){
  +'<div class="row" style="margin:12px 0"><button class="btn alt" data-act="go" data-arg="verbs" style="flex:1">تصريف الأفعال</button><button class="btn alt" data-act="go" data-arg="reads" style="flex:1">القراءات</button></div>'
  +'<div class="row" style="margin:12px 0"><button class="btn alt" data-act="go" data-arg="phrase" style="flex:1">عبارات السفر</button><button class="btn alt" data-act="go" data-arg="num" style="flex:1">أرقام ووقت</button></div>'
  +'<div class="row" style="margin:12px 0"><button class="btn alt" data-act="go" data-arg="flash" style="flex:1">بطاقات المفردات</button><button class="btn alt" data-act="go" data-arg="build" style="flex:1">ركّب الجملة</button></div>'
+ +'<div class="row" style="margin:12px 0"><button class="btn alt" data-act="go" data-arg="mix" style="flex:1">مراجعة سريعة</button></div>'
  +'<div class="card"><h2>المستويات</h2>'+LV.map(lvlRow).join("")+'</div>'
  +'<div class="foot">أنديامو v'+VER+' · تعليم الإيطالية بالعربي</div>';
 }
@@ -684,6 +685,59 @@ function flashView(){
     :'<button class="btn" data-act="flashflip">\u0627\u0642\u0644\u0628 \u0627\u0644\u0628\u0637\u0627\u0642\u0629</button>');
 }
 
+var MX={on:false,tot:10,i:0,ok:0,q:null,ord:null,pick:-1,ans:false};
+function mixItem(){
+ var doneIds=Object.keys(S.done);
+ var src=doneIds.length?doneIds:null;
+ var qks=Object.keys(QMAP).filter(function(k){return !src||src.indexOf(QMAP[k].l)>=0});
+ var wks=Object.keys(WORD).filter(function(k){return !src||src.indexOf(WORD[k].l)>=0});
+ if(!wks.length)wks=Object.keys(WORD);
+ var r=Math.random();
+ if(qks.length&&r<0.5){
+  var qq=QMAP[qks[Math.floor(Math.random()*qks.length)]];
+  var itq=qq.q;return {q:itq.q,o:itq.o,a:itq.a,e:qq.lv+' \u00b7 '+qq.t};
+ }
+ var w=WORD[wks[Math.floor(Math.random()*wks.length)]];
+ if(r<0.75){
+  var o1=[w.ar],g1=0;
+  while(o1.length<4&&g1++<300){var x1=WORD[wks[Math.floor(Math.random()*wks.length)]].ar;if(o1.indexOf(x1)<0)o1.push(x1)}
+  return {q:'\u0625\u064a\u0647 \u0645\u0639\u0646\u0649 \u00ab'+w.it+'\u00bb\u061f',o:o1,a:0,e:w.lv};
+ }
+ var o2=[w.it],g2=0;
+ while(o2.length<4&&g2++<300){var x2=wks[Math.floor(Math.random()*wks.length)];if(o2.indexOf(x2)<0)o2.push(x2)}
+ return {q:'\u0625\u0632\u0627\u064a \u0646\u0642\u0648\u0644 \u00ab'+w.ar+'\u00bb \u0628\u0627\u0644\u0625\u064a\u0637\u0627\u0644\u064a\u061f',o:o2,a:0,e:w.lv};
+}
+function mixNext(){MX.q=mixItem();MX.ord=order(MX.q.o.length);MX.pick=-1;MX.ans=false}
+function mixView(){
+ var head='<header class="top"><div class="brand"><button class="ib" data-act="go" data-arg="home">\u2192</button><div><b>\u0645\u0631\u0627\u062c\u0639\u0629 \u0633\u0631\u064a\u0639\u0629</b><small>10 \u0623\u0633\u0626\u0644\u0629 \u0645\u062e\u062a\u0644\u0637\u0629</small></div></div></header>';
+ var best=(S.mixBest==null?'':('\u00b7 \u0623\u0641\u0636\u0644 \u0646\u062a\u064a\u062c\u0629 '+(S.mixBest||0)+'%'));
+ if(!MX.on){
+  var cnt=Object.keys(S.done).length;
+  return head+'<div class="card"><h2>\u062c\u0648\u0644\u0629 \u0633\u0631\u064a\u0639\u0629</h2>'
+   +'<p class="muted">'+(cnt?('10 \u0623\u0633\u0626\u0644\u0629 \u0645\u0646 \u0627\u0644\u062f\u0631\u0648\u0633 \u0627\u0644\u0644\u064a \u062e\u0644\u0635\u062a\u0647\u0627\u060c \u0628\u064a\u0646 \u0645\u0639\u0627\u0646\u064a \u0627\u0644\u0643\u0644\u0645\u0627\u062a \u0648\u0623\u0633\u0626\u0644\u0629 \u0627\u0644\u062f\u0631\u0648\u0633.'):('10 \u0623\u0633\u0626\u0644\u0629 \u0645\u0646 \u0643\u0644 \u0627\u0644\u0645\u0633\u062a\u0648\u064a\u0627\u062a\u060c \u0648\u0627\u0628\u062f\u0623 \u062f\u0631\u0648\u0633\u0643 \u0628\u0639\u062f\u0643 \u0645\u0627 \u062e\u0644\u0635\u062a\u0647\u0627 \u0639\u0634\u0627\u0646 \u0627\u0644\u0623\u0633\u0626\u0644\u0629 \u062a\u0628\u0642\u0649 \u0645\u0646 \u0627\u0644\u0644\u064a \u062f\u0631\u0633\u062a\u0647.'))+'</p>'
+   +'<div class="muted">'+best+'</div>'
+   +'<button class="btn" data-act="mixstart" style="margin-top:10px">\u0627\u0628\u062f\u0623 \u0627\u0644\u062c\u0648\u0644\u0629</button></div>';
+ }
+ if(MX.i>=MX.tot){
+  var pct=Math.round(100*MX.ok/MX.tot);
+  var nb=Math.max(S.mixBest||0,pct);S.mixBest=nb;save();
+  return head+'<div class="card center"><h2 style="font-size:34px;margin:6px 0">'+pct+'%</h2><div class="muted">'+MX.ok+' \u0645\u0646 '+MX.tot+' \u0635\u062d \u00b7 \u0623\u0641\u0636\u0644 \u0646\u062a\u064a\u062c\u0629 '+nb+'%</div>'
+   +'<div class="sep"></div><button class="btn" data-act="mixstart">\u062c\u0648\u0644\u0629 \u062c\u062f\u064a\u062f\u0629</button><div style="height:8px"></div>'
+   +'<button class="btn alt" data-act="go" data-arg="home">\u0631\u062c\u0648\u0639 \u0644\u0644\u0631\u0626\u064a\u0633\u064a\u0629</button></div>';
+ }
+ var q=MX.q;
+ return head+'<div class="card"><div class="muted">\u0633\u0624\u0627\u0644 '+(MX.i+1)+' \u0645\u0646 '+MX.tot+' \u00b7 \u0635\u062d '+MX.ok+' \u00b7 '+esc(q.e)+'</div>'
+  +'<h2 style="margin:10px 0 4px;font-size:19px">'+esc(mix(q.q))+'</h2>'
+  +'<div class="sep"></div>'
+  +MX.ord.map(function(oi,k){
+    var cls="qopt";
+    if(MX.ans){if(oi===q.a)cls+=" ok";else if(k===MX.pick)cls+=" no";}
+    else if(k===MX.pick)cls+=" sel";
+    return '<button class="'+cls+'" data-act="mixpick" data-arg="'+k+'">'+esc(q.o[oi])+'</button>';
+   }).join("")
+  +(MX.ans?'<div class="exp">'+(MX.ord[MX.pick]===q.a?'\u0635\u062d':'\u0627\u0644\u0625\u062c\u0627\u0628\u0629 \u0627\u0644\u0635\u062d: '+esc(q.o[q.a]))+'</div>':'')+'</div>'
+  +(MX.ans?'<button class="btn" data-act="mixnext">'+(MX.i+1<MX.tot?'\u0627\u0644\u0633\u0624\u0627\u0644 \u0627\u0644\u0644\u064a \u0628\u0639\u062f\u0647 \u203a':'\u0634\u0648\u0641 \u0627\u0644\u0646\u062a\u064a\u062c\u0629 \u203a')+'</button>':'');
+}
 function render(){
  checkBadges();
  var h="";
@@ -708,6 +762,7 @@ function render(){
  else if(V.n==="num")h=numView();
  else if(V.n==="flash")h=flashView();
  else if(V.n==="build")h=bldView();
+ else if(V.n==="mix")h=mixView();
  else h=home();
  app.innerHTML='<div class="tricolore"></div>'+h+(V.n==="lesson"?"":nav());
  document.body.className=S.set.dark?"dark":"";
@@ -750,6 +805,9 @@ app.addEventListener("click",function(e){
  else if(act==="bldcheck"){bldCheck();render()}
  else if(act==="bldnext"){bldNext();render()}
  else if(act==="bldretry"){BLD.picked=[];BLD.done=false;BLD.ok=false;render()}
+ else if(act==="mixstart"){MX={on:true,tot:10,i:0,ok:0,q:null,ord:null,pick:-1,ans:false};mixNext();go("mix")}
+ else if(act==="mixpick"){if(MX.ans)return;MX.pick=+a;MX.ans=true;var mok=MX.ord[+a]===MX.q.a;rec(mok);if(mok){MX.ok++;addXp(2)}render()}
+ else if(act==="mixnext"){MX.i++;if(MX.i<MX.tot)mixNext();render()}
  else if(act==="numstart"){NG={on:true,mode:a||"mix",i:0,ok:0,q:null,ord:null,ans:false,pick:-1,tot:10};numNext();go("num")}
  else if(act==="numpick"){if(NG.ans)return;NG.pick=+a;NG.ans=true;var nok=NG.ord[+a]===0;rec(nok);if(nok){NG.ok++;addXp(2)}render()}
  else if(act==="numnext"){NG.i++;if(NG.i<NG.tot)numNext();render()}
