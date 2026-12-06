@@ -3,6 +3,7 @@
 var LV=window.DATA||[], VER=window.APPV||"1.0", LS="andiamo.v1";
 var app=document.getElementById("app");
 function q(s,r){return (r||document).querySelector(s)}
+function order(n){var a=[];for(var i=0;i<n;i++)a.push(i);for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=a[i];a[i]=a[j];a[j]=t}return a}
 function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
 var IC={
  home:'<path d="M3.5 11 12 3.5 20.5 11v9.5h-17z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>',
@@ -82,7 +83,7 @@ function playSeq(lines,i){
 }
 
 /* ---------- views ---------- */
-var V={n:"home",a:null}, RV={show:false}, L=null, PL={i:0,ans:[],correct:0,done:false}, DQ="";
+var V={n:"home",a:null}, RV={show:false}, L=null, PL={i:0,ans:[],correct:0,done:false,ord:null}, DQ="";
 
 function go(n,a){V={n:n,a:a};RV.show=false;render();try{window.scrollTo(0,0)}catch(e){}}
 
@@ -142,6 +143,8 @@ function level(id){
  var d=lvDone(l);
  return '<header class="top"><div class="brand"><button class="ib" data-act="go" data-arg="levels">→</button><div><b>'+l.id+' · '+esc(l.name)+'</b><small class="it">'+esc(l.it)+'</small></div></div></header>'
  +'<div class="card"><p style="margin:0">'+esc(l.desc)+'</p><div class="muted" style="margin-top:8px">'+d+' / '+l.lessons.length+' دروس مكتملة</div></div>'
+ +'<div class="card"><div class="row"><div class="grow"><h3 style="margin:0">امتحان '+l.id+'</h3><div class="muted">10 أسئلة من دروس المستوى · النجاح 70%'+((S.exam&&S.exam[l.id])?' · أفضل نتيجة '+S.exam[l.id]+'%':'')+'</div></div>'
+ +'<button class="ib" data-act="examstart" data-arg="'+l.id+'">ابدأ</button></div></div>'
  +'<div class="card">'+l.lessons.map(function(x){
    var dn=!!S.done[x.id];
    return '<div class="les '+(dn?"done":"")+'" data-act="lesson" data-arg="'+x.id+'"><div class="dot">'+(dn?"✓":"▶")+'</div><div class="grow"><div class="t">'+esc(x.t)+'</div><div class="e it">'+esc(x.it)+'</div></div></div>';
@@ -268,9 +271,10 @@ function placeView(){
    +'<div style="height:8px"></div><button class="btn alt" data-act="placereset">أعد الاختبار</button></div>';
  }
  var q=Q[PL.i];
+ if(!PL.ord)PL.ord=order(q.o.length);
  return head+'<div class="card"><div class="muted">سؤال '+(PL.i+1)+' من '+Q.length+' · '+q.lv+'</div>'
   +'<h2 style="margin-top:6px">'+esc(q.q)+'</h2>'
-  +q.o.map(function(o,k){return '<button class="qopt" data-act="placepick" data-arg="'+k+'">'+esc(o)+'</button>'}).join("")
+  +PL.ord.map(function(oi,k){return '<button class="qopt" data-act="placepick" data-arg="'+k+'">'+esc(q.o[oi])+'</button>'}).join("")
   +'</div>';
 }
 function placeResult(){
@@ -309,10 +313,36 @@ function mistQuizView(){
  var x=MQ.list[MQ.i],q=x.q;
  return '<header class="top"><div class="brand"><button class="ib" data-act="go" data-arg="mist">→</button><div><b>مراجعة الأخطاء</b><small>سؤال '+(MQ.i+1)+' من '+MQ.list.length+'</small></div></div></header>'
   +'<div class="card"><h2>'+esc(q.q)+'</h2>'
-  +q.o.map(function(o,k){var cls="qopt";if(MQ.ans){if(k===q.a)cls+=" ok";else if(k===MQ.pick)cls+=" no";}else if(k===MQ.pick)cls+=" sel";
-    return '<button class="'+cls+'" data-act="mistpick" data-arg="'+k+'">'+esc(o)+'</button>'}).join("")
+  +(MQ.ord||(MQ.ord=order(q.o.length))).map(function(oi,k){var cls="qopt";if(MQ.ans){if(oi===q.a)cls+=" ok";else if(k===MQ.pick)cls+=" no";}else if(k===MQ.pick)cls+=" sel";
+    return '<button class="'+cls+'" data-act="mistpick" data-arg="'+k+'">'+esc(q.o[oi])+'</button>'}).join("")
   +(MQ.ans?'<div class="exp">'+esc(q.e)+'</div>':'')+'</div>'
   +(MQ.ans?'<button class="btn" data-act="mistnext">'+(MQ.i+1<MQ.list.length?"السؤال اللي بعده ›":"شوف النتيجة ›")+'</button>':'');
+}
+var EX={lv:null,qs:[],i:0,pick:-1,ans:false,ok:0};
+function buildExam(lv){
+ var pool=[];
+ (lvById(lv)||{lessons:[]}).lessons.forEach(function(x){(x.q||[]).forEach(function(q){pool.push({q:q,lv:lv,l:x.id})})});
+ for(var i=pool.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=pool[i];pool[i]=pool[j];pool[j]=t}
+ return pool.slice(0,10);
+}
+function examView(){
+ if(!EX.lv)return home();
+ if(EX.i>=EX.qs.length){
+  var pct=Math.round(100*EX.ok/EX.qs.length),pass=pct>=70;
+  S.exam=S.exam||{};S.exam[EX.lv]=Math.max(S.exam[EX.lv]||0,pct);save();
+  return '<header class="top"><div class="brand"><button class="ib" data-act="go" data-arg="level:'+EX.lv+'">→</button><div><b>امتحان '+EX.lv+'</b></div></div></header>'
+   +'<div class="card center"><h2 style="font-size:34px;margin:6px 0">'+pct+'%</h2><div class="muted">'+EX.ok+' من '+EX.qs.length+' صح</div>'
+   +'<p style="margin-top:12px">'+(pass?"نجحت ✅ — مستواك "+EX.lv+" ثابت.":"محتاج 70% للنجاح. راجع الدروس وجرّب تاني.")+'</p>'
+   +'<div class="sep"></div><button class="btn" data-act="examretry">أعد الامتحان</button><div style="height:8px"></div>'
+   +'<button class="btn alt" data-act="go" data-arg="level:'+EX.lv+'">رجوع للمستوى</button></div>';
+ }
+ var x=EX.qs[EX.i],q=x.q;
+ return '<header class="top"><div class="brand"><button class="ib" data-act="go" data-arg="level:'+EX.lv+'">→</button><div><b>امتحان '+EX.lv+'</b><small>سؤال '+(EX.i+1)+' من '+EX.qs.length+'</small></div></div></header>'
+  +'<div class="card"><h2>'+esc(q.q)+'</h2>'
+  +(EX.ord||(EX.ord=order(q.o.length))).map(function(oi,k){var cls="qopt";if(EX.ans){if(oi===q.a)cls+=" ok";else if(k===EX.pick)cls+=" no";}else if(k===EX.pick)cls+=" sel";
+    return '<button class="'+cls+'" data-act="expick" data-arg="'+k+'">'+esc(q.o[oi])+'</button>'}).join("")
+  +(EX.ans?'<div class="exp">'+esc(q.e)+'</div>':'')+'</div>'
+  +(EX.ans?'<button class="btn" data-act="exnext">'+(EX.i+1<EX.qs.length?"السؤال اللي بعده ›":"شوف النتيجة ›")+'</button>':'');
 }
 var PH=0;
 function phraseView(){
@@ -342,11 +372,12 @@ function readView(){
   }).join('<div class="sep"></div>')+'</div>';
  body+='<div class="card"><h2>أسئلة الفهم</h2>'+r.q.map(function(q,i){
    var picked=RD.ans[i];
+   RD.ord=RD.ord||{};if(!RD.ord[i])RD.ord[i]=order(q.o.length);
    return '<div style="margin-bottom:14px"><div style="font-weight:700;margin-bottom:6px">'+(i+1)+'. '+esc(q.q)+'</div>'
-    +q.o.map(function(o,k){
+    +RD.ord[i].map(function(oi,k){
       var cls="qopt";
-      if(picked!==undefined){if(k===q.a)cls+=" ok";else if(k===picked)cls+=" no";}
-      return '<button class="'+cls+'" data-act="readpick" data-arg="'+i+':'+k+'">'+esc(o)+'</button>';
+      if(picked!==undefined){if(oi===q.a)cls+=" ok";else if(k===picked)cls+=" no";}
+      return '<button class="'+cls+'" data-act="readpick" data-arg="'+i+':'+k+'">'+esc(q.o[oi])+'</button>';
      }).join("")
     +(picked!==undefined?'<div class="exp">'+esc(q.e)+'</div>':'')+'</div>';
   }).join("")+'</div>';
@@ -472,6 +503,7 @@ function render(){
  else if(V.n==="reads")h=readsView();
  else if(V.n==="read")h=readView();
  else if(V.n==="phrase")h=phraseView();
+ else if(V.n==="exam")h=examView();
  else if(V.n==="mist")h=mistView();
  else if(V.n==="mistquiz")h=mistQuizView();
  else h=home();
@@ -500,12 +532,16 @@ app.addEventListener("click",function(e){
  else if(act==="dark"){S.set.dark=!S.set.dark;save();render()}
  else if(act==="rate"){S.set.rate=+a;save();render()}
  else if(act==="restart"){if(L)startLesson(L.les.id)}
+ else if(act==="examstart"){EX={lv:a,qs:buildExam(a),i:0,pick:-1,ans:false,ok:0,ord:null};go("exam")}
+ else if(act==="examretry"){EX={lv:EX.lv,qs:buildExam(EX.lv),i:0,pick:-1,ans:false,ok:0,ord:null};render()}
+ else if(act==="expick"){if(EX.ans)return;EX.pick=+a;EX.ans=true;if(EX.ord[+a]===EX.qs[EX.i].q.a){EX.ok++;addXp(2)}render()}
+ else if(act==="exnext"){EX.i++;EX.pick=-1;EX.ans=false;EX.ord=null;render()}
  else if(act==="phcat"){PH=+a;render()}
- else if(act==="miststart"){MQ={list:mistList(),i:0,pick:-1,ans:false,ok:0};go("mistquiz")}
- else if(act==="mistpick"){if(MQ.ans)return;MQ.pick=+a;MQ.ans=true;if(MQ.list[MQ.i].q.a===+a){MQ.ok++;addXp(3);delete S.miss[MQ.list[MQ.i].q.q];save()}render();}
- else if(act==="mistnext"){MQ.i++;MQ.pick=-1;MQ.ans=false;render()}
+ else if(act==="miststart"){MQ={list:mistList(),i:0,pick:-1,ans:false,ok:0,ord:null};go("mistquiz")}
+ else if(act==="mistpick"){if(MQ.ans)return;MQ.pick=+a;MQ.ans=true;if(MQ.ord[+a]===MQ.list[MQ.i].q.a){MQ.ok++;addXp(3);delete S.miss[MQ.list[MQ.i].q.q];save()}render();}
+ else if(act==="mistnext"){MQ.i++;MQ.pick=-1;MQ.ans=false;MQ.ord=null;render()}
  else if(act==="mistclear"){S.miss={};save();render()}
- else if(act==="read"){RD={tr:false,ans:{}};go("read",a)}
+ else if(act==="read"){RD={tr:false,ans:{},ord:{}};go("read",a)}
  else if(act==="readtr"){RD.tr=!RD.tr;render()}
  else if(act==="readpick"){var p2=a.split(":"),qi=+p2[0],ki=+p2[1];if(RD.ans[qi]!==undefined)return;RD.ans[qi]=ki;var rr=(window.READS||[]).filter(function(x){return x.id===V.a})[0];if(rr&&rr.q[qi].a===ki)addXp(3);render();}
  else if(act==="vbpick"){if(VB.ans)return;VB.pick=+a;VB.ans=true;VB.n++;if(VB.cur.opts[+a]===VB.cur.correct){VB.ok++;addXp(3)}render();}
@@ -513,8 +549,8 @@ app.addEventListener("click",function(e){
  else if(act==="playsent"){if(LSN.s)speak(LSN.s.t,1)}
  else if(act==="checklisten"){var inp=document.getElementById("li");LSN.typed=inp?inp.value:"";LSN.done=true;LSN.ok=norm(LSN.typed)===norm(LSN.s.t);if(LSN.ok)addXp(4);render();}
  else if(act==="nextlisten"){LSN={s:nextSent(),done:false,ok:false,typed:""};render();}
- else if(act==="placepick"){var Q=window.PLACE||[],qq=Q[PL.i];PL.ans[PL.i]=+a;if(PL.ans[PL.i]===qq.a)PL.correct++;PL.i++;if(PL.i>=Q.length)PL.done=true;render();}
- else if(act==="placereset"){PL={i:0,ans:[],correct:0,done:false};render()}
+ else if(act==="placepick"){var Q=window.PLACE||[],qq=Q[PL.i];PL.ans[PL.i]=PL.ord[+a];if(PL.ans[PL.i]===qq.a)PL.correct++;PL.i++;PL.ord=null;if(PL.i>=Q.length)PL.done=true;render();}
+ else if(act==="placereset"){PL={i:0,ans:[],correct:0,done:false,ord:null};render()}
  else if(act==="startlevel"){S.start=a;S.placed=1;save();go("level",a)}
  else if(act==="reset"){if(confirm("هتمسح كل تقدمك. متأكد؟")){try{localStorage.removeItem(LS)}catch(e){}load();go("home")}}
 });
