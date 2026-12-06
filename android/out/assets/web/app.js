@@ -144,7 +144,7 @@ function home(){
  +'<div class="row" style="margin:12px 0"><button class="btn alt" data-act="go" data-arg="flash" style="flex:1">بطاقات المفردات</button><button class="btn alt" data-act="go" data-arg="build" style="flex:1">ركّب الجملة</button></div>'
  +'<div class="row" style="margin:12px 0"><button class="btn alt" data-act="go" data-arg="mix" style="flex:1">مراجعة سريعة</button></div>'
  +'<div class="card"><h2>المستويات</h2>'+LV.map(lvlRow).join("")+'</div>'
- +'<div class="foot">أنديامو v'+VER+' · تعليم الإيطالية بالعربي</div>';
+ +'<div class="sitefoot"><div class="mm sm">MM</div><div class="owner">ENG/ MOHAMED MAGED · OWNER &amp; DESIGNER</div><div class="foot" style="padding:0">أنديامو v'+VER+' · تعليم الإيطالية بالعربي</div></div>';
 }
 function levels(){
  return '<header class="top"><div class="brand"><span class="mark">A</span><div><b>المستويات</b><small>من A1 للإتقان C2</small></div></div></header>'
@@ -311,12 +311,22 @@ function me(){
  +[0.7,1,1.2].map(function(r){return '<button class="ib" data-act="rate" data-arg="'+r+'" style="'+(S.set.rate===r?"border-color:var(--green);font-weight:700":"")+'">'+r+'×</button>'}).join(" ")+'</div>'
  +'</div>'
  +badgesCard()
- +'<div class="card"><h2>عن التطبيق</h2><p class="muted">أنديامو — كورس إيطالي كامل بالعربي من A1 للإتقان C2. يعمل بدون إنترنت بعد أول فتح، والنطق بيستخدم صوت الجهاز الإيطالي.</p>'
- +'<p class="muted">المالك والمطوّر: محمد ماجد</p>'
+ +'<div class="card"><div class="row"><div class="mm sm">MM</div><div class="grow"><div class="owner" style="text-align:start">ENG/ MOHAMED MAGED</div><div class="muted" style="font-size:12px">صاحب التطبيق ومصمّمه</div></div><button class="ib" data-act="go" data-arg="about">عن التطبيق</button></div></div>'
  +'<button class="btn alt" data-act="go" data-arg="mist">دفتر أخطائي ('+Object.keys(S.miss).length+')</button><div style="height:8px"></div>'
  +'<button class="btn alt" data-act="go" data-arg="place">اختبار تحديد المستوى</button><div style="height:8px"></div>'
  +'<button class="btn alt" data-act="go" data-arg="changes">سجل التحديثات (v'+VER+')</button></div>'
  +'<div class="card"><button class="btn alt" data-act="reset">مسح كل التقدّم</button></div>';
+}
+function aboutView(){
+ return '<header class="top"><div class="brand"><button class="ib" data-act="go" data-arg="me">\u2192</button><div><b>عن التطبيق</b><small>v'+VER+'</small></div></div></header>'
+ +'<div class="card center"><div class="mm lg" style="margin:0 auto 12px">MM</div>'
+ +'<h2 style="margin:0">أنديامو</h2><div class="muted">كورس إيطالي كامل بالعربي من A1 للإتقان C2</div>'
+ +'<div class="sep"></div><div class="owner">ENG/ MOHAMED MAGED · OWNER &amp; DESIGNER</div>'
+ +'<div class="muted" style="font-size:12.5px;margin-top:6px">صاحب التطبيق ومصمّمه</div></div>'
+ +'<div class="card"><h2>المحتوى</h2><p class="muted">'+LESSONS.length+' درس و'+Object.keys(WORD).length+' كلمة عبر 6 مستويات (A1–C2)، مع حوارات ونطق وتمارين وامتحانات مستوى.</p>'
+ +'<p class="muted">يعمل بدون إنترنت بعد أول فتح. النطق بيستخدم صوت الجهاز الإيطالي.</p>'
+ +'<div class="sep"></div><div class="row"><div class="grow muted">الإصدار</div><b>v'+VER+'</b></div></div>'
+ +'<div class="card"><button class="btn alt" data-act="go" data-arg="changes">سجل التحديثات</button></div>';
 }
 function placeView(){
  var Q=window.PLACE||[],head='<header class="top"><div class="brand"><button class="ib" data-act="go" data-arg="home">→</button><div><b>اختبار تحديد المستوى</b><small>12 سؤال · A1 إلى C2</small></div></div></header>';
@@ -763,6 +773,7 @@ function render(){
  else if(V.n==="flash")h=flashView();
  else if(V.n==="build")h=bldView();
  else if(V.n==="mix")h=mixView();
+ else if(V.n==="about")h=aboutView();
  else h=home();
  app.innerHTML='<div class="tricolore"></div>'+h+(V.n==="lesson"?"":nav());
  document.body.className=S.set.dark?"dark":"";

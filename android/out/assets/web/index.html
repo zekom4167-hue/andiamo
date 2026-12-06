@@ -12,6 +12,7 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<div id="splash"><div class="mm lg">MM</div><div class="sname">أنديامو</div><div class="stri"></div><div class="owner">ENG/ MOHAMED MAGED · OWNER &amp; DESIGNER</div></div>
 <div id="app"></div>
 <script src="data/a1.js"></script>
 <script src="data/a2.js"></script>
@@ -38,6 +39,7 @@
 <script src="data/place.js"></script>
 <script src="data/changelog.js"></script>
 <script src="app.js"></script>
+<script>setTimeout(function(){var s=document.getElementById("splash");if(s){s.className="hide";setTimeout(function(){if(s.parentNode)s.parentNode.removeChild(s)},600)}},1100)</script>
 <script>if("serviceWorker" in navigator){navigator.serviceWorker.register("sw.js").catch(function(){})}</script>
 </body>
 </html>
