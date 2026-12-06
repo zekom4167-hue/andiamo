@@ -21,12 +21,12 @@ var S;
 function load(){try{S=JSON.parse(localStorage.getItem(LS))}catch(e){}
  S=S||{};S.xp=S.xp||0;S.streak=S.streak||0;S.last=S.last||"";
  S.done=S.done||{};S.srs=S.srs||{};S.daily=S.daily||{};S.miss=S.miss||{};S.start=S.start||"A1";
- S.set=S.set||{dark:false,rate:1};S.ans=S.ans||{ok:0,all:0};}
+ S.set=S.set||{dark:false,rate:1};S.set.goal=S.set.goal||20;S.ans=S.ans||{ok:0,all:0};}
 function save(){try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
 function today(){var d=new Date();return d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2)}
 function dayNum(s){var p=s.split("-");return Math.floor(Date.UTC(+p[0],+p[1]-1,+p[2])/864e5)}
 function touch(){var t=today();if(S.last!==t){if(S.last&&dayNum(t)-dayNum(S.last)===1)S.streak++;else S.streak=1;S.last=t}save()}
-function addXp(n){S.xp+=n;var t=today();S.daily[t]=(S.daily[t]||0)+n;touch()}
+function addXp(n){S.xp+=n;var t=today();S.daily[t]=(S.daily[t]||0)+n;if(S.daily[t]>=(S.set.goal||20)&&S.goalDay!==t){S.goalDay=t;S.xp+=5}touch()}
 function rec(ok){S.ans=S.ans||{ok:0,all:0};S.ans.all++;if(ok)S.ans.ok++;save()}
 load();
 
@@ -117,6 +117,13 @@ function lvlRow(l){
  +'<div class="grow"><div class="nm">'+esc(l.name)+' <span class="muted it" style="font-size:12px">'+esc(l.it)+'</span></div>'
  +'<div class="sub">'+d+' / '+l.lessons.length+' دروس</div><div class="bar"><i style="width:'+p+'%;background:'+l.color+'"></i></div></div></div>';
 }
+function goalCard(){
+ var t=today(),goal=S.set.goal||20,xp=S.daily[t]||0,pc=Math.min(100,Math.round(100*xp/goal)),hit=xp>=goal;
+ return '<div class="card"><div class="row" style="gap:8px"><div class="grow"><h3 style="margin:0">هدف النهاردة</h3>'
+  +'<div class="muted">'+(hit?'خلصت هدفك النهاردة، وخدت 5 نقط زيادة':'فاضل '+(goal-xp)+' نقطة عشان تخلص هدف النهاردة')+'</div></div>'
+  +'<div class="big" dir="ltr" style="font-size:18px;color:'+(hit?'var(--ok)':'var(--ink)')+'">'+xp+' / '+goal+'</div></div>'
+  +'<div class="bar" style="margin-top:8px"><i style="width:'+pc+'%"></i></div></div>';
+}
 function home(){
  var nd=nextLesson(),done=totalDone(),p=Math.round(100*done/LESSONS.length);
  return '<header class="top"><div class="brand"><span class="mark">A</span><div><b>أنديامو</b><small>إيطالي من الصفر للاحتراف</small></div></div>'
@@ -128,6 +135,7 @@ function home(){
  +'<div class="stats"><div class="stat"><b>'+(S.streak||0)+'</b><span>يوم متتابع</span></div>'
  +'<div class="stat"><b>'+S.xp+'</b><span>نقطة</span></div>'
  +'<div class="stat"><b>'+Object.keys(S.srs).length+'</b><span>كلمة للمراجعة</span></div></div>'
+ +goalCard()
  +wordCard(dailyWord())
  +'<div class="card"><div class="row"><div class="grow"><h3 style="margin:0">مش عارف تبدأ منين؟</h3><div class="muted">12 سؤال يحدّدوا مستواك في دقيقتين</div></div><button class="ib" data-act="go" data-arg="place">اختبر نفسك</button></div></div>'
  +'<div class="row" style="margin:12px 0"><button class="btn alt" data-act="go" data-arg="dict" style="flex:1">القاموس</button><button class="btn alt" data-act="go" data-arg="listen" style="flex:1">السماع</button><button class="btn alt" data-act="go" data-arg="review" style="flex:1">المراجعة</button></div>'
@@ -295,7 +303,9 @@ function me(){
  +'<div class="card"><div class="row">'+ring(p)+'<div class="grow"><div class="big" style="font-size:20px">'+S.xp+' نقطة</div><div class="muted">'+totalDone()+' درس مكتمل · '+(S.streak||0)+' يوم متتابع</div></div></div></div>'
  +'<div class="card"><button class="btn alt" data-act="go" data-arg="prog">تقدّمي بالتفصيل</button></div>'
  +'<div class="card"><h2>الإعدادات</h2>'
- +'<div class="row"><div class="grow">الوضع الليلي</div><button class="ib" data-act="dark">'+(S.set.dark?"مفعّل":"مقفول")+'</button></div><div class="sep"></div>'
+ +'<div class="row"><div class="grow">الوضع الليلي</div><button class="ib" data-act="dark">'+(S.set.dark?"مفعّل":"مقفول")+'</button></div>'
+ +'<div class="sep"></div><div class="row"><div class="grow">هدف النهاردة</div>'+[10,20,40].map(function(g){return '<button class="ib" data-act="goal" data-arg="'+g+'" style="'+(S.set.goal===g?"border-color:var(--green);font-weight:700":"")+'">'+g+'</button>'}).join(" ")+'</div>'
+ +'<div class="sep"></div>'
  +'<div class="row"><div class="grow">سرعة النطق</div>'
  +[0.7,1,1.2].map(function(r){return '<button class="ib" data-act="rate" data-arg="'+r+'" style="'+(S.set.rate===r?"border-color:var(--green);font-weight:700":"")+'">'+r+'×</button>'}).join(" ")+'</div>'
  +'</div>'
@@ -723,6 +733,7 @@ app.addEventListener("click",function(e){
  else if(act==="grade"){var w=dueWords()[0];if(w){srsGrade(w,a==="1");addXp(1)}RV.show=false;render()}
  else if(act==="dark"){S.set.dark=!S.set.dark;save();render()}
  else if(act==="rate"){S.set.rate=+a;save();render()}
+ else if(act==="goal"){S.set.goal=+a;save();render()}
  else if(act==="restart"){if(L)startLesson(L.les.id)}
  else if(act==="examstart"){EX={lv:a,qs:buildExam(a),i:0,pick:-1,ans:false,ok:0,ord:null};go("exam")}
  else if(act==="examretry"){EX={lv:EX.lv,qs:buildExam(EX.lv),i:0,pick:-1,ans:false,ok:0,ord:null};render()}
