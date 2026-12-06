@@ -1,6 +1,6 @@
 window.DATA=window.DATA||[];
 window.DATA.push({id:"B2",name:"فوق المتوسط",it:"Intermedio superiore",color:"#8A5A9E",
-desc:"صيغة الشرط (congiuntivo)، العمل والمقابلات، الفرضيات المؤدبة.",
+desc:"صيغة الشرط، العمل والمقابلات، الإعلام والأخبار، البيئة، والمدينة والخدمات.",
 lessons:[
 {id:"b2-1",t:"صيغة الشرط: Congiuntivo presente",it:"Il congiuntivo presente",
 v:[["penso che","أعتقد أن"],["spero che","آمل أن"],["benché","رغم أن"],["affinché","كي"],["purché","بشرط أن"],["sembra che","يبدو أن"],["è importante che","من المهم أن"],["nonostante","بالرغم من"],["dubito che","أشك أن"],["suppongo che","أفترض أن"]],

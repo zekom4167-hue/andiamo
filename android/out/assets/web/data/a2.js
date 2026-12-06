@@ -1,6 +1,6 @@
 window.DATA=window.DATA||[];
 window.DATA.push({id:"A2",name:"الأساسي",it:"Elementare",color:"#17795C",
-desc:"العائلة والملكية، الروتين اليومي، الوقت، التسوّق والاتجاهات.",
+desc:"العائلة، الروتين اليومي، التسوّق والملابس، الاتجاهات، الطعام والوصفات، والحيوانات والطبيعة.",
 lessons:[
 {id:"a2-1",t:"العائلة وضمائر الملكية",it:"La famiglia e i possessivi",
 v:[["la famiglia","العائلة"],["la madre","الأم"],["il padre","الأب"],["il fratello","الأخ"],["la sorella","الأخت"],["il figlio","الابن"],["la figlia","الابنة"],["il marito","الزوج"],["la moglie","الزوجة"],["i nonni","الجدّان"]],
