@@ -86,7 +86,7 @@ function playSeq(lines,i){
 }
 
 /* ---------- views ---------- */
-var V={n:"home",a:null}, RV={show:false}, L=null, PL={i:0,ans:[],correct:0,done:false,ord:null}, DQ="";
+var V={n:"home",a:null}, RV={show:false}, L=null, PL={i:0,ans:[],correct:0,done:false,ord:null}, DQ="", TR={ord:null,i:0,typed:"",done:false,ok:false,correct:0};
 
 function go(n,a){V={n:n,a:a};RV.show=false;render();try{window.scrollTo(0,0)}catch(e){}}
 
@@ -142,7 +142,7 @@ function home(){
  +'<div class="row" style="margin:12px 0"><button class="btn alt" data-act="go" data-arg="verbs" style="flex:1">تصريف الأفعال</button><button class="btn alt" data-act="go" data-arg="reads" style="flex:1">القراءات</button></div>'
  +'<div class="row" style="margin:12px 0"><button class="btn alt" data-act="go" data-arg="phrase" style="flex:1">عبارات السفر</button><button class="btn alt" data-act="go" data-arg="num" style="flex:1">أرقام ووقت</button></div>'
  +'<div class="row" style="margin:12px 0"><button class="btn alt" data-act="go" data-arg="flash" style="flex:1">بطاقات المفردات</button><button class="btn alt" data-act="go" data-arg="build" style="flex:1">ركّب الجملة</button></div>'
- +'<div class="row" style="margin:12px 0"><button class="btn alt" data-act="go" data-arg="mix" style="flex:1">مراجعة سريعة</button></div>'
+ +'<div class="row" style="margin:12px 0"><button class="btn alt" data-act="go" data-arg="mix" style="flex:1">مراجعة سريعة</button><button class="btn alt" data-act="go" data-arg="trans" style="flex:1">ترجمة قصيرة</button></div>'
  +'<div class="card"><h2>المستويات</h2>'+LV.map(lvlRow).join("")+'</div>'
  +'<div class="sitefoot"><div class="mm sm">MM</div><div class="owner">ENG/ MOHAMED MAGED · OWNER &amp; DESIGNER</div><div class="foot" style="padding:0">أنديامو v'+VER+' · تعليم الإيطالية بالعربي</div></div>';
 }
@@ -327,6 +327,35 @@ function aboutView(){
  +'<p class="muted">يعمل بدون إنترنت بعد أول فتح. النطق بيستخدم صوت الجهاز الإيطالي.</p>'
  +'<div class="sep"></div><div class="row"><div class="grow muted">الإصدار</div><b>v'+VER+'</b></div></div>'
  +'<div class="card"><button class="btn alt" data-act="go" data-arg="changes">سجل التحديثات</button></div>';
+}
+function trStart(){var idx=order((window.TRANS||[]).length).slice(0,10);TR={ord:idx,i:0,typed:"",done:false,ok:false,correct:0}}
+function transView(){
+ var T=window.TRANS||[];
+ var head='<header class="top"><div class="brand"><button class="ib" data-act="go" data-arg="home">\u2192</button><div><b>ترجمة قصيرة</b><small>اكتب الجملة بالإيطالي</small></div></div></header>';
+ if(!T.length)return head+'<div class="card">لا يوجد محتوى.</div>';
+ if(!TR.ord)trStart();
+ if(TR.i>=TR.ord.length){
+  var pct=Math.round(100*TR.correct/TR.ord.length);
+  var best=Math.max(S.trBest||0,pct);
+  if(!S.trBest||best>S.trBest){S.trBest=best;save()}
+  return head+'<div class="card center"><h2 style="font-size:34px;margin:6px 0">'+pct+'%</h2><div class="muted">نتيجة الترجمة</div>'
+   +'<p class="muted">'+TR.correct+' من '+TR.ord.length+' صح · أفضل نتيجة '+(S.trBest||pct)+'%</p>'
+   +'<div class="sep"></div><button class="btn" data-act="trstart">جولة جديدة</button>'
+   +'<div style="height:8px"></div><button class="btn alt" data-act="go" data-arg="home">رجوع للرئيسية</button></div>';
+ }
+ var item=T[TR.ord[TR.i]];
+ var body='<div class="card"><div class="muted">جملة '+(TR.i+1)+' من '+TR.ord.length+' · صح '+TR.correct+' · '+item.lv+'</div>'
+  +'<h2 style="margin:10px 0 2px;font-size:20px">'+esc(item.ar)+'</h2>'
+  +'<div class="muted" style="font-size:12.5px">'+esc(mix(item.h||""))+'</div><div class="sep"></div>'
+  +'<input id="ti" data-input="trans" value="'+esc(TR.typed)+'" placeholder="اكتبها بالإيطالي" dir="ltr" style="width:100%;border:1.5px solid var(--line);border-radius:12px;padding:12px;font-family:Georgia,serif;font-style:italic;font-size:16px;background:var(--bg);color:var(--ink)"></div>';
+ if(!TR.done){
+  body+='<button class="btn" data-act="checktrans">تحقّق</button>';
+ }else{
+  body+='<div class="card"><div class="center" style="font-size:20px;font-weight:800;color:'+(TR.ok?"var(--ok)":"var(--bad)")+'">'+(TR.ok?"صح ✓":"مش مظبوطة")+'</div>'
+   +'<div class="sep"></div><div class="muted">الإجابة الصح</div><div class="it" style="font-size:17px;margin:4px 0">'+esc(item.it[0])+'</div></div>'
+   +'<button class="btn" data-act="nexttrans">'+(TR.i+1<TR.ord.length?"جملة تانية ›":"شوف النتيجة ›")+'</button>';
+ }
+ return head+body;
 }
 function placeView(){
  var Q=window.PLACE||[],head='<header class="top"><div class="brand"><button class="ib" data-act="go" data-arg="home">→</button><div><b>اختبار تحديد المستوى</b><small>12 سؤال · A1 إلى C2</small></div></div></header>';
@@ -774,6 +803,7 @@ function render(){
  else if(V.n==="build")h=bldView();
  else if(V.n==="mix")h=mixView();
  else if(V.n==="about")h=aboutView();
+ else if(V.n==="trans")h=transView();
  else h=home();
  app.innerHTML='<div class="tricolore"></div>'+h+(V.n==="lesson"?"":nav());
  document.body.className=S.set.dark?"dark":"";
@@ -835,6 +865,9 @@ app.addEventListener("click",function(e){
  else if(act==="playsent"){if(LSN.s)speak(LSN.s.t,1)}
  else if(act==="checklisten"){var inp=document.getElementById("li");LSN.typed=inp?inp.value:"";LSN.done=true;LSN.ok=norm(LSN.typed)===norm(LSN.s.t);rec(LSN.ok);if(LSN.ok)addXp(4);render();}
  else if(act==="nextlisten"){LSN={s:nextSent(),done:false,ok:false,typed:""};render();}
+ else if(act==="checktrans"){var tt=(window.TRANS||[])[TR.ord[TR.i]];var got=norm(TR.typed);var okk=(tt.it||[]).some(function(x){return norm(x)===got});TR.done=true;TR.ok=okk;rec(okk);if(okk){TR.correct++;addXp(3)}else{S.miss["ترجمة: "+tt.ar]=1;save()}render();}
+ else if(act==="nexttrans"){TR.i++;TR.typed="";TR.done=false;TR.ok=false;render();try{window.scrollTo(0,0)}catch(e){}}
+ else if(act==="trstart"){trStart();render();try{window.scrollTo(0,0)}catch(e){}}
  else if(act==="placepick"){var Q=window.PLACE||[],qq=Q[PL.i];PL.ans[PL.i]=PL.ord[+a];if(PL.ans[PL.i]===qq.a)PL.correct++;PL.i++;PL.ord=null;if(PL.i>=Q.length)PL.done=true;render();}
  else if(act==="placereset"){PL={i:0,ans:[],correct:0,done:false,ord:null};render()}
  else if(act==="startlevel"){S.start=a;S.placed=1;save();go("level",a)}
@@ -845,6 +878,7 @@ app.addEventListener("input",function(e){
  if(k==="dict"&&!S.usedDict){S.usedDict=1;save()}
  if(k==="dict"){DQ=el.value;var box=document.getElementById("dlist");if(box)box.innerHTML=dictRows(DQ);}
  else if(k==="listen"){LSN.typed=el.value;}
+ else if(k==="trans"){TR.typed=el.value;}
 });
 render();
 })();
