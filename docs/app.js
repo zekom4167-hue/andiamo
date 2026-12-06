@@ -156,6 +156,7 @@ function home(){
  +'<div class="row" style="margin:12px 0"><button class="btn alt" data-act="go" data-arg="mix" style="flex:1">مراجعة سريعة</button><button class="btn alt" data-act="go" data-arg="trans" style="flex:1">ترجمة قصيرة</button></div>'
  +'<div class="row" style="margin:12px 0"><button class="btn" data-act="go" data-arg="challenge" style="flex:1">تحدي الوقت · 60 ثانية أو 3 دقايق</button><button class="btn alt" data-act="go" data-arg="gram" style="flex:1">ملخص القواعد</button></div>'
  +'<div class="row" style="margin:12px 0"><button class="btn" data-act="go" data-arg="prep" style="flex:1">مراجعة قبل الامتحان</button><button class="btn alt" data-act="go" data-arg="mist" style="flex:1">دفتر أخطائي</button></div>'
+ +'<div class="row" style="margin:12px 0"><button class="btn" data-act="go" data-arg="plan" style="flex:1">خطة الأسبوع</button><button class="btn alt" data-act="go" data-arg="prog" style="flex:1">تقدّمي بالتفصيل</button></div>'
  +'<div class="card"><h2>المستويات</h2>'+LV.map(lvlRow).join("")+'</div>'
  +'<div class="sitefoot"><div class="mm sm">MM</div><div class="owner">ENG/ MOHAMED MAGED · OWNER &amp; DESIGNER</div><div class="foot" style="padding:0">أنديامو v'+VER+' · تعليم الإيطالية بالعربي</div></div>';
 }
@@ -289,6 +290,43 @@ function pgStats(){
  var ok=0,all=0;
  days.forEach(function(d){var x=(S.dans||{})[d.k];if(x){ok+=x.ok;all+=x.all}});
  return {days:days,mx:mx,sum:sum,act:act,best:best,bk:bk,ok:ok,all:all,acc:all?Math.round(100*ok/all):null};
+}
+function planDays(){
+ var out=[],now=new Date(),nd=nextLesson(),due=dueWords().length;
+ var wk=["أحد","اتنين","تلاتا","أربعا","خميس","جمعة","سبت"];
+ for(var i=0;i<7;i++){
+  var t=new Date(now.getFullYear(),now.getMonth(),now.getDate()+i);
+  out.push({i:i,label:(i===0?"النهاردة":wk[t.getDay()]),date:("0"+t.getDate()).slice(-2)+"/"+("0"+(t.getMonth()+1)).slice(-2)});
+ }
+ var tasks=[
+  {t:"درس جديد",s:nd.t+" · "+nd.lv,act:"lesson",arg:nd.id,btn:"ابدأ الدرس",min:10},
+  {t:"مراجعة الكلمات المستحقة",s:(due?due+" كلمة مستحقة النهاردة":"راجع 10 كلمات من اللي حفظتهم"),act:"go",arg:"review",btn:"راجع",min:5},
+  {t:"كمّل الدرس اللي بعده",s:nd.t+" · "+nd.lv,act:"lesson",arg:nd.id,btn:"افتح الدرس",min:10},
+  {t:"تمرين السماع",s:"جمل قصيرة أو طويلة، وتسمعها ببطء لو محتاج",act:"go",arg:"listen",btn:"اسمع",min:5},
+  {t:"حوار بالصوت",s:"اسمع حوار كامل والترجمة مخفية",act:"go",arg:"dlg",btn:"افتح الحوارات",min:7},
+  {t:"تحدي الوقت",s:"60 ثانية أو 3 دقايق — أكبر عدد إجابات صح",act:"go",arg:"challenge",btn:"اتحدى",min:3},
+  {t:"مراجعة قبل الامتحان",s:"15 سؤال موجّه على مستواك وأخطاءك",act:"go",arg:"prep",btn:"راجع",min:8}
+ ];
+ out.forEach(function(d,k){d.task=tasks[k]});
+ return out;
+}
+function planView(){
+ var days=planDays(),total=days.reduce(function(a,d){return a+(d.task.min||0)},0);
+ var head='<header class="top"><div class="brand"><button class="ib" data-act="go" data-arg="home">→</button><div><b>خطة الأسبوع</b><small>7 أيام · '+total+' دقيقة تقريباً</small></div></div></header>';
+ var body='<div class="card"><p class="muted" style="margin:0">الخطة بتتظبط لوحدها على درسك الجاي والكلمات المستحقة. ابدأ بأي يوم تحبه — الترتيب اقتراح مش شرط.</p></div>';
+ body+=days.map(function(d){
+  var k=d.task,today=(d.i===0);
+  return '<div class="card"'+(today?' style="border:1.5px solid var(--green)"':'')+'>'
+   +'<div class="row" style="gap:8px"><div class="grow"><div class="muted" style="font-size:12px">'+d.label+' · '+d.date+(today?' · ابدأ من هنا':'')+'</div>'
+   +'<div style="font-weight:800;font-size:15px;margin-top:2px">'+esc(k.t)+'</div>'
+   +'<div class="muted" style="font-size:13px;margin-top:2px">'+esc(k.s)+'</div></div>'
+   +'<div class="muted" style="font-size:12px;white-space:nowrap">'+k.min+' دقايق</div></div>'
+   +'<button class="btn '+(today?'':'alt')+'" data-act="'+(k.act==="lesson"?"lesson":"go")+'" data-arg="'+esc(k.arg)+'" style="margin-top:10px">'+esc(k.btn)+'</button></div>';
+ }).join("");
+ body+='<div class="card"><div class="row"><div class="grow"><div style="font-weight:800">محتاج حاجة تانية؟</div><div class="muted" style="font-size:13px">القاموس وملخص القواعد والقراءات موجودين في الرئيسية.</div></div></div>'
+  +'<button class="btn alt" data-act="go" data-arg="gram" style="margin-top:10px">ملخص القواعد</button><div style="height:8px"></div>'
+  +'<button class="btn alt" data-act="go" data-arg="dict">القاموس</button></div>';
+ return head+body;
 }
 function progressView(){
  var p=Math.round(100*totalDone()/LESSONS.length);
@@ -1083,6 +1121,7 @@ function render(){
  else if(V.n==="mix")h=mixView();
  else if(V.n==="challenge")h=chView();
  else if(V.n==="prep")h=epView();
+ else if(V.n==="plan")h=planView();
  else if(V.n==="gram")h=gramView();
  else if(V.n==="write")h=writeView();
  else if(V.n==="dlg")h=dlgView();
