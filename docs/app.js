@@ -86,7 +86,7 @@ function playSeq(lines,i){
 }
 
 /* ---------- views ---------- */
-var V={n:"home",a:null}, RV={show:false}, L=null, PL={i:0,ans:[],correct:0,done:false,ord:null}, DQ="", TR={ord:null,i:0,typed:"",done:false,ok:false,correct:0};
+var V={n:"home",a:null}, RV={show:false}, L=null, PL={i:0,ans:[],correct:0,done:false,ord:null}, DQ="", DLV="all", DFAV=false, TR={ord:null,i:0,typed:"",done:false,ok:false,correct:0};
 
 function go(n,a){V={n:n,a:a};RV.show=false;render();try{window.scrollTo(0,0)}catch(e){}}
 
@@ -574,23 +574,25 @@ function bldView(){
  }
  return head+body;
 }
+function dictNorm(x){return String(x||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[أإآ]/g,"ا").replace(/ى/g,"ي").replace(/[\u064B-\u065F]/g,"").trim()}
 function dictRows(qs){
- var ks=Object.keys(WORD).filter(function(k){
-  if(!qs)return true;var w=WORD[k];
-  return k.toLowerCase().indexOf(qs.toLowerCase())>=0||String(w.ar).indexOf(qs)>=0;
- });
- ks.sort(function(a,b){return a.toLowerCase()<b.toLowerCase()?-1:1});
+ var needle=dictNorm(qs),fav=S.dictFav||{};
+ var ks=Object.keys(WORD).filter(function(k){var w=WORD[k];return (DLV==="all"||w.lv===DLV)&&(!DFAV||fav[k])&&(!needle||dictNorm(k).indexOf(needle)>=0||dictNorm(w.ar).indexOf(needle)>=0)});
+ ks.sort(function(a,b){return a.localeCompare(b,"it")});
  var lim=ks.slice(0,80);
- if(!ks.length)return '<div class="center muted" style="padding:18px 0">مفيش كلمة بالبحث ده. جرّب أول حرفين بس، أو اكتب المعنى بالعربي.</div>';
+ if(!ks.length)return '<div class="center muted" style="padding:18px 0">'+(DFAV?'مفيش كلمات محفوظة بالاختيار ده. اضغط «احفظ» جنب أي كلمة.':'مفيش نتيجة. جرّب مستوى تاني أو جزء من الكلمة.')+'</div>';
  return '<div class="muted" style="margin-bottom:6px">'+ks.length+' كلمة</div>'
-  +lim.map(function(k){var w=WORD[k];return '<div class="vocab" data-act="lesson" data-arg="'+w.l+'"><div class="w it">'+esc(k)+'</div><div class="m">'+esc(w.ar)+' <span class="pill" style="font-size:10px">'+w.lv+'</span></div>'+'<button class="ib" data-act="play" data-arg="'+esc(k)+'">'+ic("snd",16)+'</button></div>'}).join("")
-  +(ks.length>lim.length?'<div class="muted center" style="margin-top:8px">… وكمان '+(ks.length-lim.length)+' كلمة، اكتب حاجة في البحث</div>':'');
+ +lim.map(function(k){var w=WORD[k];return '<div class="vocab"><div style="flex:1;min-width:0;cursor:pointer" data-act="lesson" data-arg="'+w.l+'"><div class="w it" dir="ltr">'+esc(k)+'</div><div class="m">'+esc(w.ar)+' <span class="pill" style="font-size:10px">'+w.lv+'</span></div></div><button class="btn alt" style="padding:7px;font-size:12px;width:auto" data-act="dictfav" data-arg="'+esc(k)+'" aria-pressed="'+(fav[k]?'true':'false')+'">'+(fav[k]?'محفوظة':'احفظ')+'</button><button class="ib" data-act="play" data-arg="'+esc(k)+'" aria-label="اسمع النطق">'+ic("snd",16)+'</button></div>'}).join("")
+ +(ks.length>lim.length?'<div class="muted center" style="margin-top:8px">فيه '+(ks.length-lim.length)+' كلمة كمان، ضيّق البحث عشان تظهر.</div>':'');
 }
 function dictView(){
  return '<header class="top"><div class="brand"><button class="ib" data-act="go" data-arg="home">→</button><div><b>القاموس</b><small>'+Object.keys(WORD).length+' كلمة من الكورس</small></div></div></header>'
-  +'<div class="card"><input id="dq" data-input="dict" value="'+esc(DQ)+'" placeholder="اكتب كلمة إيطالي أو معناها بالعربي" style="width:100%;border:1.5px solid var(--line);border-radius:12px;padding:12px;font-family:inherit;font-size:15px;background:var(--bg);color:var(--ink)">'
-  +'<div id="dlist" style="margin-top:10px">'+dictRows(DQ)+'</div></div>';
+ +'<div class="card"><div class="muted" style="margin-bottom:10px">فلتر بالمستوى واحفظ الكلمات اللي محتاج تراجعها. البحث يقبل الحروف من غير علامات النطق.</div><div class="row" style="flex-wrap:wrap;margin-bottom:12px">'+['all','A1','A2','B1','B2','C1','C2'].map(function(x){return '<button class="btn '+(DLV===x?'':'alt')+'" style="width:auto;padding:8px 11px" data-act="dictlv" data-arg="'+x+'" aria-pressed="'+(DLV===x?'true':'false')+'">'+(x==='all'?'الكل':x)+'</button>'}).join('')+'</div>'
+ +'<button class="btn '+(DFAV?'':'alt')+'" data-act="dictonly" aria-pressed="'+(DFAV?'true':'false')+'" style="margin-bottom:12px">'+(DFAV?'الكلمات المحفوظة فقط':'اعرض الكلمات المحفوظة')+'</button>'
+ +'<input id="dq" data-input="dict" value="'+esc(DQ)+'" placeholder="كلمة إيطالي أو معناها بالعربي" style="width:100%;border:1.5px solid var(--line);border-radius:12px;padding:12px;font-family:inherit;font-size:15px;background:var(--bg);color:var(--ink)">'
+ +'<div id="dlist" style="margin-top:10px">'+dictRows(DQ)+'</div></div>';
 }
+
 function changes(){
  var CH=window.CHANGES||[];
  return '<header class="top"><div class="brand"><button class="ib" data-act="go" data-arg="home">→</button><div><b>سجل التحديثات</b><small>v'+VER+'</small></div></div></header>'
@@ -823,6 +825,9 @@ app.addEventListener("click",function(e){
   if(a==="review")RV.show=false;
   go(a);
  }
+ else if(act==="dictlv"){DLV=a;render()}
+ else if(act==="dictonly"){DFAV=!DFAV;render()}
+ else if(act==="dictfav"){S.dictFav=S.dictFav||{};if(S.dictFav[a])delete S.dictFav[a];else S.dictFav[a]=1;save();var dl=document.getElementById("dlist");if(dl)dl.innerHTML=dictRows(DQ)}
  else if(act==="level")go("level",a);
  else if(act==="lesson")startLesson(a);
  else if(act==="back"){RV.show=false;go("home")}
