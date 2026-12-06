@@ -49,6 +49,8 @@ LV.forEach(function(l){(l.lessons||[]).forEach(function(x){(x.d||[]).forEach(fun
  var t=line[1];if(t&&t.length>8&&t.length<70&&/[a-z]/i.test(t))SENT.push({t:t,ar:line[2],lv:l.id,l:x.id});
 })})});
 var BSENT=SENT.filter(function(x){var n=String(x.t).split(/\s+/).length;return n>=4&&n<=9&&!/[0-9]/.test(x.t)&&x.ar;});
+var SHORTSENT=SENT.filter(function(x){var n=String(x.t).split(/\s+/).length;return n>=4&&n<=7&&!/[0-9]/.test(x.t)&&x.ar;});
+var LONGSENT=SENT.filter(function(x){var n=String(x.t).split(/\s+/).length;return n>=9&&n<=16&&!/[0-9]/.test(x.t)&&x.ar;});
 function lvById(id){return LV.filter(function(l){return l.id===id})[0]}
 function lvDone(l){return l.lessons.filter(function(x){return S.done[x.id]}).length}
 function totalDone(){return LESSONS.filter(function(x){return S.done[x.id]}).length}
@@ -516,19 +518,29 @@ function verbsView(){
    }).join("")+'</div>'
   +(VB.ans?'<button class="btn" data-act="vbnext">'+(VB.n>=10?"خلص الجولة ›":"كلمة تانية ›")+'</button>':'');
 }
-var LSN={s:null,done:false,ok:false,typed:""};
+var LSN={s:null,done:false,ok:false,typed:"",mode:"short"};
 var BLD={s:null,toks:[],pool:[],picked:[],done:false,ok:false,n:0,okn:0};
 try{window.__dbg={bld:function(){return BLD},ch:function(){return CH},wr:function(){return WR}}}catch(e){}
 function norm(s){return String(s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[.,!?;:«»'"’]/g,"").replace(/\s+/g," ").trim()}
-function nextSent(){var pool=SENT.filter(function(x){return x.lv===nextLesson().lv});var arr=pool.length>4?pool:SENT;return arr[Math.floor(Math.random()*arr.length)]}
+function nextSent(mode){
+ mode=mode||LSN.mode||"short";
+ var base=(mode==="long"?(LONGSENT.length>4?LONGSENT:SHORTSENT):(SHORTSENT.length>4?SHORTSENT:SENT));
+ var lv=(nextLesson()||{}).lv;
+ var p2=base.filter(function(x){return x.lv===lv});
+ var arr=p2.length>4?p2:(base.length>4?base:SENT);
+ return arr[Math.floor(Math.random()*arr.length)];
+}
 function listenView(){
  if(!SENT.length)return '<header class="top"><div class="brand"><button class="ib" data-act="go" data-arg="home">→</button><div><b>تمرين السماع</b></div></div></header><div class="card">لا يوجد محتوى.</div>';
  if(!LSN.s)LSN.s=nextSent();
  var s=LSN.s;
  var head='<header class="top"><div class="brand"><button class="ib" data-act="go" data-arg="home">→</button><div><b>تمرين السماع</b><small>اسمع الجملة واكتبها</small></div></div></header>';
- var body='<div class="card center"><div class="muted">'+s.lv+' · من درس «'+esc((LMAP[s.l]||{}).it||"")+'»</div>'
-  +'<button class="btn" data-act="playsent" style="margin:14px 0">'+ic("snd",18)+' اسمع الجملة</button>'
-  +'<div class="muted" style="font-size:12px">ينفع تسمعها كذا مرة. الأخطاء في الحروف المشددة والعلامات مش مؤثرة.</div></div>'
+ var wc=String(s.t).split(/\s+/).length;
+ var body='<div class="card"><div class="row">'+[['short','جمل قصيرة'],['long','جمل طويلة']].map(function(m){return '<button class="btn '+(LSN.mode===m[0]?'':'alt')+'" style="flex:1;padding:9px 0;font-size:13px" data-act="lsmode" data-arg="'+m[0]+'" aria-pressed="'+(LSN.mode===m[0]?'true':'false')+'">'+m[1]+'</button>'}).join('')+'</div></div>'
+  +'<div class="card center"><div class="muted">'+s.lv+' · من درس «'+esc((LMAP[s.l]||{}).it||"")+'» · '+wc+' '+(wc>=3&&wc<=10?'كلمات':'كلمة')+'</div>'
+  +'<button class="btn" data-act="playsent" style="margin:14px 0 8px">'+ic("snd",18)+' اسمع الجملة</button>'
+  +'<button class="btn alt" data-act="playslow">اسمعها ببطء</button>'
+  +'<div class="muted" style="font-size:12px;margin-top:10px">ينفع تسمعها كذا مرة. الأخطاء في الحروف المشددة والعلامات مش مؤثرة.</div></div>'
   +'<div class="card"><input id="li" data-input="listen" value="'+esc(LSN.typed)+'" placeholder="اكتب اللي سمعته بالإيطالي" style="width:100%;border:1.5px solid var(--line);border-radius:12px;padding:12px;font-family:Georgia,serif;font-style:italic;font-size:16px;background:var(--bg);color:var(--ink)" dir="ltr">'
   +'</div>';
  if(!LSN.done){
@@ -1011,8 +1023,10 @@ app.addEventListener("click",function(e){
  else if(act==="vbtense"){VB.tense=a;VB.cur=null;VB.pick=-1;VB.ans=false;render();}
  else if(act==="vbnext"){if(VB.n>=10){VB={cur:null,pick:-1,ans:false,ok:0,n:0};go("home");return}VB.cur=newVerb();VB.pick=-1;VB.ans=false;render();}
  else if(act==="playsent"){if(LSN.s)speak(LSN.s.t,1)}
+ else if(act==="playslow"){if(LSN.s)speak(LSN.s.t,0.6)}
+ else if(act==="lsmode"){LSN.mode=a;LSN.s=nextSent(a);LSN.done=false;LSN.typed="";LSN.ok=false;render()}
  else if(act==="checklisten"){var inp=document.getElementById("li");LSN.typed=inp?inp.value:"";LSN.done=true;LSN.ok=norm(LSN.typed)===norm(LSN.s.t);rec(LSN.ok);if(LSN.ok)addXp(4);render();}
- else if(act==="nextlisten"){LSN={s:nextSent(),done:false,ok:false,typed:""};render();}
+ else if(act==="nextlisten"){LSN={s:nextSent(LSN.mode),done:false,ok:false,typed:"",mode:LSN.mode};render();}
  else if(act==="checktrans"){var tt=(window.TRANS||[])[TR.ord[TR.i]];var got=norm(TR.typed);var okk=(tt.it||[]).some(function(x){return norm(x)===got});TR.done=true;TR.ok=okk;rec(okk);if(okk){TR.correct++;addXp(3)}else{S.miss["ترجمة: "+tt.ar]=1;save()}render();}
  else if(act==="nexttrans"){TR.i++;TR.typed="";TR.done=false;TR.ok=false;render();try{window.scrollTo(0,0)}catch(e){}}
  else if(act==="trstart"){trStart();render();try{window.scrollTo(0,0)}catch(e){}}
