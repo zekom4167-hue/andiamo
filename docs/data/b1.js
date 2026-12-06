@@ -1,6 +1,6 @@
 window.DATA=window.DATA||[];
 window.DATA.push({id:"B1",name:"المتوسط",it:"Intermedio",color:"#C25A2B",
-desc:"الماضي القريب، السفر والحجوزات، الصحة والجسم، المستقبل والخطط، التليفون والمواعيد، والضمائر المركّبة.",
+desc:"الماضي القريب، السفر والحجوزات، الصحة والجسم، المستقبل والخطط، التليفون والمواعيد، الضمائر المركّبة، والأمر والنصيحة.",
 lessons:[
 {id:"b1-1",t:"الماضي القريب (Passato prossimo)",it:"Il passato prossimo",
 v:[["ieri","أمس"],["ieri sera","الليلة الماضية"],["l'anno scorso","العام الماضي"],["già","بالفعل"],["non ancora","ليس بعد"],["ho visto","رأيت"],["sono andato","ذهبت"],["ho mangiato","أكلت"],["sono partito","سافرت / غادرت"],["è successo","حدث"],["appena","للتوّ"]],
