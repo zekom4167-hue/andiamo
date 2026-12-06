@@ -18,7 +18,7 @@ function ic(n,sz){return '<svg width="'+(sz||20)+'" height="'+(sz||20)+'" viewBo
 var S;
 function load(){try{S=JSON.parse(localStorage.getItem(LS))}catch(e){}
  S=S||{};S.xp=S.xp||0;S.streak=S.streak||0;S.last=S.last||"";
- S.done=S.done||{};S.srs=S.srs||{};S.daily=S.daily||{};S.miss=S.miss||{};
+ S.done=S.done||{};S.srs=S.srs||{};S.daily=S.daily||{};S.miss=S.miss||{};S.start=S.start||"A1";
  S.set=S.set||{dark:false,rate:1};}
 function save(){try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
 function today(){var d=new Date();return d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2)}
@@ -39,7 +39,13 @@ LV.forEach(function(l){
 function lvById(id){return LV.filter(function(l){return l.id===id})[0]}
 function lvDone(l){return l.lessons.filter(function(x){return S.done[x.id]}).length}
 function totalDone(){return LESSONS.filter(function(x){return S.done[x.id]}).length}
-function nextLesson(){for(var i=0;i<LESSONS.length;i++){if(!S.done[LESSONS[i].id])return LESSONS[i]}return LESSONS[LESSONS.length-1]}
+function startIdx(){var i=0;LV.forEach(function(l,k){if(l.id===S.start)i=k});return i}
+function nextLesson(){
+ var st=startIdx();
+ for(var k=st;k<LV.length;k++){var l=LV[k];for(var j=0;j<l.lessons.length;j++){if(!S.done[l.lessons[j].id])return l.lessons[j]}}
+ for(var i=0;i<LESSONS.length;i++){if(!S.done[LESSONS[i].id])return LESSONS[i]}
+ return LESSONS[LESSONS.length-1];
+}
 var INT=[0,1,3,7,16,35];
 function dueWords(){var d=dayNum(today());return Object.keys(S.srs).filter(function(k){return S.srs[k].due<=d&&WORD[k]})}
 function srsAdd(w){if(!S.srs[w])S.srs[w]={box:0,due:dayNum(today())+1};}
@@ -67,7 +73,7 @@ function playSeq(lines,i){
 }
 
 /* ---------- views ---------- */
-var V={n:"home",a:null}, RV={show:false}, L=null;
+var V={n:"home",a:null}, RV={show:false}, L=null, PL={i:0,ans:[],correct:0,done:false};
 
 function go(n,a){V={n:n,a:a};RV.show=false;render();try{window.scrollTo(0,0)}catch(e){}}
 
@@ -110,6 +116,7 @@ function home(){
  +'<div class="stat"><b>'+S.xp+'</b><span>نقطة</span></div>'
  +'<div class="stat"><b>'+Object.keys(S.srs).length+'</b><span>كلمة للمراجعة</span></div></div>'
  +wordCard(dailyWord())
+ +'<div class="card"><div class="row"><div class="grow"><h3 style="margin:0">مش عارف تبدأ منين؟</h3><div class="muted">12 سؤال يحدّدوا مستواك في دقيقتين</div></div><button class="ib" data-act="go" data-arg="place">اختبر نفسك</button></div></div>'
  +'<div class="card"><h2>المستويات</h2>'+LV.map(lvlRow).join("")+'</div>'
  +'<div class="foot">أنديامو v'+VER+' · تعليم الإيطالية بالعربي</div>';
 }
@@ -233,8 +240,35 @@ function me(){
  +'</div>'
  +'<div class="card"><h2>عن التطبيق</h2><p class="muted">أنديامو — كورس إيطالي كامل بالعربي من A1 للإتقان C2. يعمل بدون إنترنت بعد أول فتح، والنطق بيستخدم صوت الجهاز الإيطالي.</p>'
  +'<p class="muted">المالك والمطوّر: محمد ماجد</p>'
+ +'<button class="btn alt" data-act="go" data-arg="place">اختبار تحديد المستوى</button><div style="height:8px"></div>'
  +'<button class="btn alt" data-act="go" data-arg="changes">سجل التحديثات (v'+VER+')</button></div>'
  +'<div class="card"><button class="btn alt" data-act="reset">مسح كل التقدّم</button></div>';
+}
+function placeView(){
+ var Q=window.PLACE||[],head='<header class="top"><div class="brand"><button class="ib" data-act="go" data-arg="home">→</button><div><b>اختبار تحديد المستوى</b><small>12 سؤال · A1 إلى C2</small></div></div></header>';
+ if(PL.done){
+  var r=placeResult();
+  return head+'<div class="card center"><div class="muted">نتيجتك</div><h2 style="font-size:30px;margin:6px 0">'+PL.correct+' من '+Q.length+'</h2>'
+   +'<p>المستوى المناسب للبداية: <b>'+r.start+'</b></p><p class="muted">'+esc(r.why)+'</p>'
+   +'<div class="sep"></div><button class="btn" data-act="startlevel" data-arg="'+r.start+'">ابدأ من '+r.start+'</button>'
+   +'<div style="height:8px"></div><button class="btn alt" data-act="placereset">أعد الاختبار</button></div>';
+ }
+ var q=Q[PL.i];
+ return head+'<div class="card"><div class="muted">سؤال '+(PL.i+1)+' من '+Q.length+' · '+q.lv+'</div>'
+  +'<h2 style="margin-top:6px">'+esc(q.q)+'</h2>'
+  +q.o.map(function(o,k){return '<button class="qopt" data-act="placepick" data-arg="'+k+'">'+esc(o)+'</button>'}).join("")
+  +'</div>';
+}
+function placeResult(){
+ var Q=window.PLACE||[],per={},order=["A1","A2","B1","B2","C1","C2"];
+ Q.forEach(function(q,i){per[q.lv]=(per[q.lv]||0)+(PL.ans[i]===q.a?1:0)});
+ var start="A1",why="مفيش إجابات صح كفاية في A1، فالأفضل تبدأ من الأساسيات.";
+ for(var i=0;i<order.length;i++){
+  var lv=order[i];
+  if((per[lv]||0)===2){ if(i+1<order.length){start=order[i+1];why="جاوبت صح على مستوى "+lv+" كامل، فبنبدأ من "+start+".";} else {start="C2";why="جاوبت صح على كل حاجة — ابدأ من C2 وراجع اللي تحبه.";} }
+  else { if(i===0){start="A1";why="لسه محتاج الأساسيات: ابدأ من A1.";} break; }
+ }
+ return {start:start,why:why};
 }
 function changes(){
  var CH=window.CHANGES||[];
@@ -251,6 +285,7 @@ function render(){
  else if(V.n==="review")h=review();
  else if(V.n==="me")h=me();
  else if(V.n==="changes")h=changes();
+ else if(V.n==="place")h=placeView();
  else h=home();
  app.innerHTML='<div class="tricolore"></div>'+h+(V.n==="lesson"?"":nav());
  document.body.className=S.set.dark?"dark":"";
@@ -277,6 +312,9 @@ app.addEventListener("click",function(e){
  else if(act==="dark"){S.set.dark=!S.set.dark;save();render()}
  else if(act==="rate"){S.set.rate=+a;save();render()}
  else if(act==="restart"){if(L)startLesson(L.les.id)}
+ else if(act==="placepick"){var Q=window.PLACE||[],qq=Q[PL.i];PL.ans[PL.i]=+a;if(PL.ans[PL.i]===qq.a)PL.correct++;PL.i++;if(PL.i>=Q.length)PL.done=true;render();}
+ else if(act==="placereset"){PL={i:0,ans:[],correct:0,done:false};render()}
+ else if(act==="startlevel"){S.start=a;save();go("level",a)}
  else if(act==="reset"){if(confirm("هتمسح كل تقدمك. متأكد؟")){try{localStorage.removeItem(LS)}catch(e){}load();go("home")}}
 });
 render();

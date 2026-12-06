@@ -1,6 +1,6 @@
-var C="andiamo-v1.0";
+var C="andiamo-v1.1";
 var FILES=["./","./index.html","./style.css","./app.js","./manifest.json","./icon-192.png","./icon-512.png",
-"./data/a1.js","./data/a2.js","./data/b1.js","./data/b2.js","./data/c1.js","./data/c2.js","./data/changelog.js"];
+"./data/a1.js","./data/a2.js","./data/b1.js","./data/b2.js","./data/c1.js","./data/c2.js","./data/changelog.js","./data/place.js"];
 self.addEventListener("install",function(e){
  e.waitUntil(caches.open(C).then(function(c){return c.addAll(FILES)}).then(function(){return self.skipWaiting()}));
 });
