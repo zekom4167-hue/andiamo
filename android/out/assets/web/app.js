@@ -131,6 +131,7 @@ function home(){
  +'<div class="row" style="margin:12px 0"><button class="btn alt" data-act="go" data-arg="dict" style="flex:1">القاموس</button><button class="btn alt" data-act="go" data-arg="listen" style="flex:1">السماع</button><button class="btn alt" data-act="go" data-arg="review" style="flex:1">المراجعة</button></div>'
  +'<div class="row" style="margin:12px 0"><button class="btn alt" data-act="go" data-arg="verbs" style="flex:1">تصريف الأفعال</button><button class="btn alt" data-act="go" data-arg="reads" style="flex:1">القراءات</button></div>'
  +'<div class="row" style="margin:12px 0"><button class="btn alt" data-act="go" data-arg="phrase" style="flex:1">عبارات السفر</button><button class="btn alt" data-act="go" data-arg="num" style="flex:1">أرقام ووقت</button></div>'
+ +'<div class="row" style="margin:12px 0"><button class="btn alt" data-act="go" data-arg="flash" style="flex:1">بطاقات المفردات</button></div>'
  +'<div class="card"><h2>المستويات</h2>'+LV.map(lvlRow).join("")+'</div>'
  +'<div class="foot">أنديامو v'+VER+' · تعليم الإيطالية بالعربي</div>';
 }
@@ -555,6 +556,40 @@ function numView(){
   +(NG.ans?'<button class="btn" data-act="numnext">'+(NG.i+1<NG.tot?"\u0627\u0644\u0633\u0624\u0627\u0644 \u0627\u0644\u0644\u064a \u0628\u0639\u062f\u0647 \u203a":"\u0634\u0648\u0641 \u0627\u0644\u0646\u062a\u064a\u062c\u0629 \u203a")+'</button>':'');
 }
 
+
+var FC={on:false,lv:"all",list:[],i:0,flip:false,known:0};
+function flashDeck(){
+ var out=[];
+ LESSONS.forEach(function(L){(L.v||[]).forEach(function(w){out.push({it:w[0],ar:w[1],lv:L.lv})})});
+ if(FC.lv!=="all")out=out.filter(function(x){return x.lv===FC.lv});
+ for(var i=out.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=out[i];out[i]=out[j];out[j]=t}
+ return out;
+}
+function flashView(){
+ var head='<header class="top"><div class="brand"><button class="ib" data-act="go" data-arg="home">\u2192</button><div><b>\u0628\u0637\u0627\u0642\u0627\u062a \u0627\u0644\u0645\u0641\u0631\u062f\u0627\u062a</b><small>\u0627\u0642\u0644\u0628 \u0648\u0627\u0639\u0631\u0641 \u0627\u0644\u0645\u0639\u0646\u0649</small></div></div></header>';
+ if(!FC.on){
+  var lvs=[["all","\u0627\u0644\u0643\u0644"]].concat(LV.map(function(l){return [l.id,l.id+" \u00b7 "+l.name]}));
+  return head+'<div class="card"><h2>\u0627\u062e\u062a\u0627\u0631 \u0627\u0644\u0645\u0633\u062a\u0648\u0649</h2><p class="muted">\u0627\u0644\u0628\u0637\u0627\u0642\u0627\u062a \u0628\u062a\u062a\u0642\u0644\u0628 \u0628\u0627\u0644\u0636\u063a\u0637 \u0639\u0644\u064a\u0647\u0627\u060c \u0648\u0627\u0644\u0643\u0644\u0645\u0629 \u0627\u0644\u0635\u0639\u0628\u0629 \u0628\u062a\u0631\u0648\u062d \u0644\u0644\u0645\u0631\u0627\u062c\u0639\u0629 \u0644\u0648\u062d\u062f\u0647\u0627.</p>'
+   +lvs.map(function(x){return '<button class="btn '+(x[0]==="all"?"":"alt")+'" data-act="flashstart" data-arg="'+x[0]+'" style="margin-top:8px">'+esc(x[1])+'</button>'}).join("")
+   +'</div>';
+ }
+ if(FC.i>=FC.list.length){
+  return head+'<div class="card center"><h2 style="font-size:30px;margin:6px 0">'+FC.known+' / '+FC.list.length+'</h2><div class="muted">\u062e\u0644\u0635\u062a \u0627\u0644\u0628\u0637\u0627\u0642\u0627\u062a</div>'
+   +'<div class="sep"></div><button class="btn" data-act="flashstart" data-arg="'+FC.lv+'">\u062c\u0648\u0644\u0629 \u062c\u062f\u064a\u062f\u0629</button><div style="height:8px"></div>'
+   +'<button class="btn alt" data-act="flashmenu">\u063a\u064a\u0651\u0631 \u0627\u0644\u0645\u0633\u062a\u0648\u0649</button></div>';
+ }
+ var c=FC.list[FC.i];
+ return head+'<div class="card center"><div class="muted">\u0643\u0627\u0631\u062a '+(FC.i+1)+' \u0645\u0646 '+FC.list.length+' \u00b7 \u0639\u0631\u0641\u062a '+FC.known+'</div>'
+  +'<div data-act="flashflip" style="cursor:pointer;padding:26px 8px">'
+  +'<div class="it" style="font-size:30px;font-weight:700;line-height:1.35" dir="ltr">'+esc(c.it)+'</div>'
+  +(FC.flip?'<div class="sep"></div><div style="font-size:22px">'+esc(c.ar)+'</div>':'<div class="muted" style="margin-top:14px">\u0627\u0636\u063a\u0637 \u0644\u0644\u0642\u0644\u0628</div>')
+  +'</div>'
+  +'<button class="btn alt" data-act="play" data-arg="'+esc(c.it)+'">\u0627\u0633\u0645\u0639 \u0627\u0644\u0646\u0637\u0642</button></div>'
+  +(FC.flip
+    ?'<div class="row"><button class="btn" data-act="flashknown" style="flex:1">\u0639\u0631\u0641\u062a\u0647\u0627 \u2713</button><button class="btn alt" data-act="flashhard" style="flex:1">\u0635\u0639\u0628\u0629 \u21bb</button></div>'
+    :'<button class="btn" data-act="flashflip">\u0627\u0642\u0644\u0628 \u0627\u0644\u0628\u0637\u0627\u0642\u0629</button>');
+}
+
 function render(){
  checkBadges();
  var h="";
@@ -576,6 +611,7 @@ function render(){
  else if(V.n==="mist")h=mistView();
  else if(V.n==="mistquiz")h=mistQuizView();
  else if(V.n==="num")h=numView();
+ else if(V.n==="flash")h=flashView();
  else h=home();
  app.innerHTML='<div class="tricolore"></div>'+h+(V.n==="lesson"?"":nav());
  document.body.className=S.set.dark?"dark":"";
@@ -607,6 +643,11 @@ app.addEventListener("click",function(e){
  else if(act==="expick"){if(EX.ans)return;EX.pick=+a;EX.ans=true;if(EX.ord[+a]===EX.qs[EX.i].q.a){EX.ok++;addXp(2)}render()}
  else if(act==="exnext"){EX.i++;EX.pick=-1;EX.ans=false;EX.ord=null;render()}
  else if(act==="phcat"){PH=+a;render()}
+ else if(act==="flashstart"){FC={on:true,lv:a||"all",list:[],i:0,flip:false,known:0};FC.list=flashDeck();go("flash")}
+ else if(act==="flashflip"){FC.flip=!FC.flip;render()}
+ else if(act==="flashknown"){FC.known++;FC.i++;FC.flip=false;render()}
+ else if(act==="flashhard"){var cw=FC.list[FC.i];if(cw){S.srs[cw.it]={box:0,due:dayNum(today())};save()}FC.i++;FC.flip=false;render()}
+ else if(act==="flashmenu"){FC.on=false;render()}
  else if(act==="numstart"){NG={on:true,mode:a||"mix",i:0,ok:0,q:null,ord:null,ans:false,pick:-1,tot:10};numNext();go("num")}
  else if(act==="numpick"){if(NG.ans)return;NG.pick=+a;NG.ans=true;if(NG.ord[+a]===0){NG.ok++;addXp(2)}render()}
  else if(act==="numnext"){NG.i++;if(NG.i<NG.tot)numNext();render()}
