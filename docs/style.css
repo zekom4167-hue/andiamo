@@ -90,6 +90,10 @@ nav div.on{color:var(--green);font-weight:700}
 .foot{text-align:center;color:var(--muted);font-size:12px;padding:14px 0 6px}
 .pill{display:inline-block;background:rgba(15,90,69,.10);color:var(--green);border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700}
 
+/* ---------- حجم الخط ---------- */
+body.fs1 #page{zoom:1.06}
+body.fs2 #page{zoom:1.13}
+
 /* ---------- الهوية: MM + المالك ---------- */
 .mm{display:grid;place-items:center;width:64px;height:64px;border-radius:18px;background:var(--green);color:#FAF4E8;font-family:Georgia,"Times New Roman",serif;font-style:italic;font-size:30px;letter-spacing:-.5px;box-shadow:var(--shadow)}
 .mm.sm{width:22px;height:22px;border-radius:7px;font-size:11px;letter-spacing:-.2px;box-shadow:none}

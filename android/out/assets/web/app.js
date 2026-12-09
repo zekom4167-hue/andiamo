@@ -21,7 +21,8 @@ var S;
 function load(){try{S=JSON.parse(localStorage.getItem(LS))}catch(e){}
  S=S||{};S.xp=S.xp||0;S.streak=S.streak||0;S.last=S.last||"";
  S.done=S.done||{};S.srs=S.srs||{};S.daily=S.daily||{};S.miss=S.miss||{};S.start=S.start||"A1";
- S.set=S.set||{dark:false,rate:1};S.set.goal=S.set.goal||20;S.ans=S.ans||{ok:0,all:0};}
+ S.set=S.set||{dark:false,rate:1};S.set.goal=S.set.goal||20;S.ans=S.ans||{ok:0,all:0};
+ S.set.fs=(S.set.fs===1||S.set.fs===2)?S.set.fs:0;S.plan=S.plan||{};S.pos=S.pos||null;}
 function save(){try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
 function today(){var d=new Date();return d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2)}
 function dayNum(s){var p=s.split("-");return Math.floor(Date.UTC(+p[0],+p[1]-1,+p[2])/864e5)}
@@ -67,6 +68,50 @@ function dueWords(){var d=dayNum(today());return Object.keys(S.srs).filter(funct
 function srsAdd(w){if(!S.srs[w])S.srs[w]={box:0,due:dayNum(today())+1};}
 function srsGrade(w,ok){var s=S.srs[w]||(S.srs[w]={box:0,due:0});s.box=ok?Math.min(s.box+1,INT.length-1):0;s.due=dayNum(today())+Math.max(INT[s.box],1);save()}
 function dueCount(){return dueWords().length}
+function dLit(n){n=+n||0;if(n<=1)return "بكرة";if(n===2)return "بعد يومين";if(n<=10)return "بعد "+n+" أيام";return "بعد "+n+" يوم"}
+function srsGrade2(w,kind){var s=S.srs[w]||(S.srs[w]={box:0,due:0});var k=+kind;s.box=(k===0)?0:Math.min((s.box||0)+(k===2?2:1),INT.length-1);s.due=dayNum(today())+Math.max(INT[s.box],1);save()}
+function savePos(){if(!L)return;if(L.step>=5){if(S.pos&&S.pos.id===L.les.id){S.pos=null;save()}return}if(L.step===0&&!L.qi&&!L.qzi)return;S.pos={id:L.les.id,step:L.step,qi:L.qi,qzi:L.qzi||0};save()}
+function playWords(ws,i){if(!ws||i>=ws.length)return;speak(ws[i][0],0.9,function(){setTimeout(function(){playWords(ws,i+1)},180)})}
+function lesSearchRows(qs){
+ var q=dictNorm(qs||"");
+ if(q.length<2)return '<div class="muted" style="padding:8px 0">اكتب كلمتين على الأقل — عربي أو إيطالي.</div>';
+ var hits=[];
+ LESSONS.forEach(function(x){var hay=dictNorm(x.t+" "+(x.it||"")+" "+x.lv);if(hay.indexOf(q)>=0)hits.push(x)});
+ if(!hits.length)return '<div class="muted" style="padding:8px 0">مفيش درس فيه «'+esc(qs)+'».</div>';
+ return hits.slice(0,12).map(function(x){
+  return '<div class="les '+(S.done[x.id]?"done":"")+'" data-act="lesson" data-arg="'+x.id+'"><div class="dot">'+(S.done[x.id]?"✓":"▶")+'</div><div class="grow"><div class="t">'+esc(x.t)+' <span class="muted" style="font-size:11.5px">'+x.lv+'</span></div><div class="e it">'+esc(x.it)+'</div></div></div>';
+ }).join("");
+}
+function backupNow(){
+ try{
+  var data=JSON.stringify({app:"andiamo",v:VER,at:new Date().toISOString(),state:S});
+  var bl=new Blob([data],{type:"application/json"});
+  var u=URL.createObjectURL(bl),a=document.createElement("a");
+  a.href=u;a.download="andiamo-progress-"+today()+".json";document.body.appendChild(a);a.click();a.remove();
+  setTimeout(function(){URL.revokeObjectURL(u)},5000);
+  BK.msg="النسخة اتحفظت في التنزيلات";
+ }catch(e){BK.msg="مقدرتش أحفظ النسخة"}
+ render();
+}
+function restoreFile(file){
+ if(!file)return;
+ var fr=new FileReader();
+ fr.onload=function(){
+  try{
+   var o=JSON.parse(fr.result),st=o&&(o.state||o);
+   if(!st||typeof st!=="object"||(!st.done&&!st.srs&&!st.xp)){BK.msg="الملف مش نسخة صالحة من أنديامو";render();return}
+   localStorage.setItem(LS,JSON.stringify(st));load();BK.msg="اترجعت نسختك";render();
+  }catch(e){BK.msg="الملف مش مقروء";render()}
+ };
+ fr.readAsText(file);
+}
+function offSize(){
+ if(!("caches" in window))return;
+ caches.open(OFFC).then(function(c){return c.keys().then(function(ks){
+  return Promise.all(ks.map(function(r){return c.match(r).then(function(res){return res?res.clone().blob().then(function(bb){return bb.size}):0}).catch(function(){return 0})}))
+   .then(function(sz){OFF.size=sz.reduce(function(a,b){return a+b},0);if(V.n==="me")render()});
+ })}).catch(function(){});
+}
 function srsUpcoming(n){
  var d=dayNum(today()),out=[],later=0,i;
  for(i=0;i<n;i++)out.push(0);
@@ -100,7 +145,7 @@ function playSeq(lines,i){
 }
 
 /* ---------- views ---------- */
-var V={n:"home",a:null}, RV={show:false,n:0,last:null}, CT={k:"all",msg:""}, OFF={st:"idle",n:0,tot:0}, OFFC="andiamo-offline", L=null, PL={i:0,ans:[],correct:0,done:false,ord:null}, DQ="", DLV="all", DFAV=false, TR={ord:null,i:0,typed:"",done:false,ok:false,correct:0};
+var BK={msg:""}, LSQ="", V={n:"home",a:null}, RV={show:false,n:0,last:null}, CT={k:"all",msg:""}, OFF={st:"idle",n:0,tot:0}, OFFC="andiamo-offline", L=null, PL={i:0,ans:[],correct:0,done:false,ord:null}, DQ="", DLV="all", DFAV=false, TR={ord:null,i:0,typed:"",done:false,ok:false,correct:0};
 var CH={st:"idle",left:60,score:0,q:null,ord:null,pick:-1,ans:false,timer:null,pool:[],sec:60,lv:"mid"};
 var CHLV={easy:["A1","A2"],mid:["A1","A2","B1","B2"],hard:["B1","B2","C1","C2"]};
 var CHLVA={easy:"سهل",mid:"متوسط",hard:"صعب"};
@@ -148,6 +193,7 @@ function goalCard(){
 }
 function home(){
  var nd=nextLesson(),done=totalDone(),p=Math.round(100*done/LESSONS.length);
+ var pos=(S.pos&&!S.done[S.pos.id]&&LMAP[S.pos.id])?S.pos:null;
  return '<header class="top"><div class="brand"><span class="mark">A</span><div><b>أنديامو</b><small>إيطالي من الصفر للاحتراف</small></div></div>'
  +'<button class="ver" data-act="go" data-arg="changes">v'+VER+'</button></header>'
  +'<div class="ownerstrip"><span class="mm xs">MM</span><span>محمد ماجد، مالك ومطوّر</span></div>'
@@ -155,6 +201,7 @@ function home(){
  +'<div class="muted">خلصت '+done+' من '+LESSONS.length+' درس</div>'
  +'<div class="muted">المستوى الحالي: '+nd.lv+'</div></div></div><div class="sep"></div>'
  +'<button class="btn" data-act="lesson" data-arg="'+nd.id+'">'+(done?"كمّل: ":"ابدأ: ")+esc(nd.t)+'</button></div>'
+ +(pos?'<div class="card"><div class="row"><div class="grow"><b>كمّل من حيث وقفت</b><div class="muted">'+esc(LMAP[pos.id].t)+' · خطوة '+(Math.min(pos.step,4)+1)+' من 5</div></div><button class="ib" data-act="lesson" data-arg="'+pos.id+'">افتح</button></div></div>':'')
  +'<div class="stats"><div class="stat"><b>'+(S.streak||0)+'</b><span>يوم متتابع</span></div>'
  +'<div class="stat"><b>'+S.xp+'</b><span>نقطة</span></div>'
  +'<div class="stat"><b>'+dueCount()+'</b><span>مستحقة للمراجعة</span></div></div>'
@@ -176,6 +223,7 @@ function home(){
 function levels(){
  return '<header class="top"><div class="brand"><span class="mark">A</span><div><b>المستويات</b><small>من A1 للإتقان C2</small></div></div></header>'
  +'<div class="card"><p class="muted" style="margin:0">المنهج مبني على الإطار الأوروبي المرجعي (CEFR): كل مستوى فيه دروس مفردات وقاعدة وحوار وتمرين، ومحتوى المستويات الأعلى بيبني على اللي قبله.</p></div>'
+ +'<div class="card"><h2>دوّر على درس</h2><input id="lsq" data-input="lsearch" value="'+esc(LSQ)+'" placeholder="مثال: الماضي، ristorante، حروف الجر" style="width:100%;border:1.5px solid var(--line);border-radius:12px;padding:12px;font-family:inherit;font-size:15px;background:var(--bg);color:var(--ink)"><div id="lres" style="margin-top:8px">'+lesSearchRows(LSQ)+'</div></div>'
  +'<div class="card">'+LV.map(lvlRow).join("")+'</div>';
 }
 function level(id){
@@ -226,7 +274,7 @@ function qzPick(k){
  L.qzp=k;L.qza=true;
  var ok=L.qzord[k]===cur.a;rec(ok);
  if(ok){L.qzok++;addXp(2)}
- if(cur.w)srsGrade(cur.w,ok);
+ if(cur.w){if(ok)srsGrade(cur.w,true);else S.srs[cur.w]={box:0,due:dayNum(today())};save()}
  save();render();
 }
 
@@ -358,7 +406,7 @@ function offDownload(){
    return pr.then(function(){return c.add(f).then(function(){done++}).catch(function(){})});
   },Promise.resolve()).then(function(){
    return c.keys().then(function(ks){
-    OFF={st:ks.length>=files.length?"done":"part",n:ks.length,tot:files.length};render();
+    OFF={st:ks.length>=files.length?"done":"part",n:ks.length,tot:files.length};render();offSize();
    });
   });
  }).catch(function(){OFF={st:"err",n:0,tot:files.length};render()});
@@ -368,21 +416,24 @@ function offProbe(){
  var tot=offFiles().length;
  caches.open(OFFC).then(function(c){return c.keys()}).then(function(ks){
   var st=ks.length===0?"idle":(ks.length>=tot?"done":"part");
-  if(st!==OFF.st||ks.length!==OFF.n){OFF={st:st,n:ks.length,tot:tot};if(V.n==="me")render()}
+  if(st!==OFF.st||ks.length!==OFF.n){OFF={st:st,n:ks.length,tot:tot};if(V.n==="me")render();offSize()}
  }).catch(function(){});
 }
 function offCard(){
  if(OFF.st==="no")return '<div class="muted">المتصفح ده مش بيدعم الحفظ للأوفلاين. النسخة المثبتة (APK) فيها كل الدروس جواها فبتشتغل من غير نت.</div>';
  if(OFF.st==="busy")return '<div class="muted">بيحفظ '+OFF.tot+' ملف… استنى لحظة.</div>';
- if(OFF.st==="done")return '<div class="row"><div class="grow"><b>محفوظ على الجهاز</b><div class="muted">'+OFF.n+' ملف · الدروس والقواعد والحوارات شغالة من غير نت</div></div><button class="ib" data-act="offload">تحديث</button></div>';
+ if(OFF.st==="done")return '<div class="row"><div class="grow"><b>محفوظ على الجهاز</b><div class="muted">'+OFF.n+' ملف'+(OFF.size?' · '+Math.max(1,Math.round(OFF.size/1024))+' كيلو':'')+' · الدروس والقواعد والحوارات شغالة من غير نت</div></div><button class="ib" data-act="offload">تحديث</button></div>'
+ +'<div class="row" style="margin-top:10px"><div class="grow muted" style="font-size:12.5px">مش محتاج المساحة دي؟ امسحها في أي وقت والتطبيق يرجع يشتغل من النت.</div><button class="ib" data-act="offclear">امسح</button></div>';
  if(OFF.st==="part")return '<div class="row"><div class="grow"><b>محفوظ جزء</b><div class="muted">'+OFF.n+' من '+OFF.tot+' ملف · كمّل التحميل عشان كل حاجة تشتغل أوفلاين</div></div><button class="ib" data-act="offload">كمّل</button></div>';
  if(OFF.st==="err")return '<div class="row"><div class="grow"><b>التحميل ما كملش</b><div class="muted">جرّب تاني وانت متصل بالنت</div></div><button class="ib" data-act="offload">جرّب تاني</button></div>';
  return '<div class="row"><div class="grow"><b>نزّل كل الدروس</b><div class="muted">'+offFiles().length+' ملف · بعدها التطبيق يشتغل من غير نت</div></div><button class="ib" data-act="offload">نزّل</button></div>';
 }
 
-function startLesson(id){
+function startLesson(id,fresh){
  var les=LMAP[id];if(!les)return;
- L={les:les,step:0,qi:0,correct:0,picked:-1,answered:false,opts:null,qz:buildQuiz(les),qzi:0,qzok:0,qzp:-1,qza:false,qzord:null,lesPct:null};
+ var st=0,qi=0,qzi=0;
+ if(!fresh&&S.pos&&S.pos.id===id&&!S.done[id]){st=Math.max(0,Math.min(S.pos.step||0,4));qi=S.pos.qi||0;qzi=S.pos.qzi||0}
+ L={les:les,step:st,qi:qi,correct:0,picked:-1,answered:false,opts:null,qz:buildQuiz(les),qzi:qzi,qzok:0,qzp:-1,qza:false,qzord:null,lesPct:null};
  V={n:"lesson",a:id};render();try{window.scrollTo(0,0)}catch(e){}
 }
 function lesson(){
@@ -393,8 +444,8 @@ function lesson(){
  var tabs='<div class="tabs">'+steps.map(function(t,i){return '<span class="'+(i===s?"on":"")+'">'+t+'</span>'}).join("")+'</div>';
  if(s===0){
   body='<div class="card"><h2>'+esc(l.t)+'</h2><div class="muted">'+l.v.length+' كلمة · اضغط زر الصوت تسمع النطق</div><div class="sep"></div>'
-   +l.v.map(function(w){return '<div class="vocab"><div class="w it">'+esc(w[0])+'</div><div class="m">'+esc(w[1])+'</div><button class="ib" data-act="play" data-arg="'+esc(w[0])+'">'+ic("snd",18)+'</button></div>'}).join("")
-   +'</div><button class="btn" data-act="next">القاعدة ›</button>';
+   +l.v.map(function(w){return '<div class="vocab"><div class="w it">'+esc(w[0])+'</div><div class="m">'+esc(w[1])+'</div><button class="ib" data-act="wslow" data-arg="'+esc(w[0])+'" title="بطيء">0.6×</button><button class="ib" data-act="play" data-arg="'+esc(w[0])+'">'+ic("snd",18)+'</button></div>'}).join("")
+   +'</div><button class="btn alt" data-act="wall" style="margin-bottom:8px">اسمع كل الكلمات ورا بعض</button><button class="btn" data-act="next">القاعدة ›</button>';
  }else if(s===1){
   var g=l.g||{t:"",b:"",l:[],n:""};
   body='<div class="card"><h2>'+esc(g.t)+'</h2><p>'+esc(mix(g.b))+'</p><div class="gram"><ul>'
@@ -460,6 +511,7 @@ function lesson(){
 }
 function nextStep(){
  if(!L)return;
+ setTimeout(function(){savePos()},0);
  if(L.step===3){
   var qs=L.les.q||[];
   if(L.qi+1<qs.length){L.qi++;L.picked=-1;L.answered=false;L.opts=null;}
@@ -483,6 +535,7 @@ function nextStep(){
 }
 function pick(k){
  if(!L)return;
+ setTimeout(function(){savePos()},0);
  if(L.step===4)return qzPick(k);
  if(L.answered)return;
  var cur=L.les.q[L.qi];
@@ -506,12 +559,14 @@ function review(){
   +'<button class="btn" data-act="go" data-arg="levels">اختار مستوى وابدأ</button></div>'+sched;
  }
  var w=due[0],it=WORD[w];
- return head+'<div class="card center"><div class="muted">فاضل '+due.length+' كلمة في الجولة · راجعتها دلوقتي '+RV.n+'</div>'
-  +(RV.last?'<div class="exp" style="margin-top:10px">'+esc(mix("«"+RV.last.w+"» هترجع لك "+(RV.last.days<=1?"بكرة":"بعد "+RV.last.days+" يوم")))+'</div>':'')
+ var focus=Object.keys(S.srs).filter(function(k){return S.srs[k].box===0&&WORD[k]}).length;
+ return head+'<div class="card center"><div class="muted">فاضل '+due.length+' كلمة في الجولة · راجعتها دلوقتي '+RV.n+(focus?' · '+focus+' كلمة محتاجة تركيز':'')+'</div>'
+  +(RV.last?'<div class="exp" style="margin-top:10px">'+esc(mix("«"+RV.last.w+"» هترجع لك "+dLit(RV.last.days)))+'</div>':'')
   +'<div class="it" style="font-size:34px;margin:18px 0">'+esc(w)+'</div>'
   +(RV.show?'<div class="big" style="font-size:20px">'+esc(it.ar)+'</div><div class="muted">'+it.lv+'</div>':'<button class="btn alt" data-act="reveal">اعرض المعنى</button>')
   +'<div class="row" style="justify-content:center;margin-top:14px"><button class="ib" data-act="play" data-arg="'+esc(w)+'">'+ic("snd",18)+' اسمع</button></div></div>'
-  +(RV.show?'<div class="row"><button class="btn" data-act="grade" data-arg="1">عرفتها ✓</button><button class="btn alt" data-act="grade" data-arg="0">صعبة ↻</button></div>':'')
+  +(RV.show?'<div class="row"><button class="btn alt" data-act="grade" data-arg="0">صعبة</button><button class="btn" data-act="grade" data-arg="1">عرفتها</button><button class="btn alt" data-act="grade" data-arg="2">سهلة</button></div>':'')
+  +(it&&it.l?'<div class="center" style="margin-top:10px"><button class="ib" data-act="lesson" data-arg="'+it.l+'">افتح درس الكلمة</button></div>':'')
   +sched;
 }
 function wdShort(d){return ["أحد","اتنين","تلاتا","أربعا","خميس","جمعة","سبت"][d.getDay()]}
@@ -538,16 +593,16 @@ function planDays(){
  var wk=["أحد","اتنين","تلاتا","أربعا","خميس","جمعة","سبت"];
  for(var i=0;i<7;i++){
   var t=new Date(now.getFullYear(),now.getMonth(),now.getDate()+i);
-  out.push({i:i,label:(i===0?"النهاردة":wk[t.getDay()]),date:("0"+t.getDate()).slice(-2)+"/"+("0"+(t.getMonth()+1)).slice(-2)});
+  out.push({i:i,key:t.getFullYear()+"-"+("0"+(t.getMonth()+1)).slice(-2)+"-"+("0"+t.getDate()).slice(-2),label:(i===0?"النهاردة":wk[t.getDay()]),date:("0"+t.getDate()).slice(-2)+"/"+("0"+(t.getMonth()+1)).slice(-2)});
  }
  var tasks=[
-  {t:"درس جديد",s:nd.t+" · "+nd.lv,act:"lesson",arg:nd.id,btn:"ابدأ الدرس",min:10},
-  {t:"مراجعة الكلمات المستحقة",s:(due?due+" كلمة مستحقة النهاردة":"راجع 10 كلمات من اللي حفظتهم"),act:"go",arg:"review",btn:"راجع",min:5},
-  {t:"كمّل الدرس اللي بعده",s:nd.t+" · "+nd.lv,act:"lesson",arg:nd.id,btn:"افتح الدرس",min:10},
-  {t:"تمرين السماع",s:"جمل قصيرة أو طويلة، وتسمعها ببطء لو محتاج",act:"go",arg:"listen",btn:"اسمع",min:5},
-  {t:"حوار بالصوت",s:"اسمع حوار كامل والترجمة مخفية",act:"go",arg:"dlg",btn:"افتح الحوارات",min:7},
-  {t:"تحدي الوقت",s:"60 ثانية أو 3 دقايق — أكبر عدد إجابات صح",act:"go",arg:"challenge",btn:"اتحدى",min:3},
-  {t:"مراجعة قبل الامتحان",s:"15 سؤال موجّه على مستواك وأخطاءك",act:"go",arg:"prep",btn:"راجع",min:8}
+  {id:"l",t:"درس جديد",s:nd.t+" · "+nd.lv,act:"lesson",arg:nd.id,btn:"ابدأ الدرس",min:10},
+  {id:"r",t:"مراجعة الكلمات المستحقة",s:(due?due+" كلمة مستحقة النهاردة":"راجع 10 كلمات من اللي حفظتهم"),act:"go",arg:"review",btn:"راجع",min:5},
+  {id:"c",t:"كمّل الدرس اللي بعده",s:nd.t+" · "+nd.lv,act:"lesson",arg:nd.id,btn:"افتح الدرس",min:10},
+  {id:"li",t:"تمرين السماع",s:"جمل قصيرة أو طويلة، وتسمعها ببطء لو محتاج",act:"go",arg:"listen",btn:"اسمع",min:5},
+  {id:"d",t:"حوار بالصوت",s:"اسمع حوار كامل والترجمة مخفية",act:"go",arg:"dlg",btn:"افتح الحوارات",min:7},
+  {id:"ch",t:"تحدي الوقت",s:"60 ثانية أو 3 دقايق — أكبر عدد إجابات صح",act:"go",arg:"challenge",btn:"اتحدى",min:3},
+  {id:"p",t:"مراجعة قبل الامتحان",s:"15 سؤال موجّه على مستواك وأخطاءك",act:"go",arg:"prep",btn:"راجع",min:8}
  ];
  out.forEach(function(d,k){d.task=tasks[k]});
  return out;
@@ -556,14 +611,17 @@ function planView(){
  var days=planDays(),total=days.reduce(function(a,d){return a+(d.task.min||0)},0);
  var head='<header class="top"><div class="brand"><button class="ib" data-act="go" data-arg="home">→</button><div><b>خطة الأسبوع</b><small>7 أيام · '+total+' دقيقة تقريباً</small></div></div></header>';
  var body='<div class="card"><p class="muted" style="margin:0">الخطة بتتظبط لوحدها على درسك الجاي والكلمات المستحقة. ابدأ بأي يوم تحبه — الترتيب اقتراح مش شرط.</p></div>';
+ var doneN=days.filter(function(d){return (S.plan[d.key]||{})[d.task.id]}).length;
+ body+='<div class="card"><div class="row"><div class="grow"><b>مهام الأسبوع</b><div class="muted">خلصت '+doneN+' من 7</div></div><b dir="ltr">'+Math.round(100*doneN/7)+'%</b></div><div class="bar" style="margin-top:8px"><i style="width:'+Math.round(100*doneN/7)+'%"></i></div></div>';
  body+=days.map(function(d){
-  var k=d.task,today=(d.i===0);
+  var k=d.task,today=(d.i===0),dn=!!((S.plan[d.key]||{})[k.id]);
   return '<div class="card"'+(today?' style="border:1.5px solid var(--green)"':'')+'>'
    +'<div class="row" style="gap:8px"><div class="grow"><div class="muted" style="font-size:12px">'+d.label+' · '+d.date+(today?' · ابدأ من هنا':'')+'</div>'
    +'<div style="font-weight:800;font-size:15px;margin-top:2px">'+esc(k.t)+'</div>'
    +'<div class="muted" style="font-size:13px;margin-top:2px">'+esc(k.s)+'</div></div>'
    +'<div class="muted" style="font-size:12px;white-space:nowrap">'+k.min+' دقايق</div></div>'
-   +'<button class="btn '+(today?'':'alt')+'" data-act="'+(k.act==="lesson"?"lesson":"go")+'" data-arg="'+esc(k.arg)+'" style="margin-top:10px">'+esc(k.btn)+'</button></div>';
+   +'<div class="row" style="margin-top:10px"><button class="btn '+(today?'':'alt')+'" data-act="'+(k.act==="lesson"?"lesson":"go")+'" data-arg="'+esc(k.arg)+'" style="flex:1">'+esc(k.btn)+'</button>'
+   +'<button class="ib" data-act="plantog" data-arg="'+d.key+':'+k.id+'" style="'+(dn?'border-color:var(--green);color:var(--green);font-weight:700':'')+'">'+(dn?'خلصت ✓':'علّمها')+'</button></div></div>';
  }).join("");
  body+='<div class="card"><div class="row"><div class="grow"><div style="font-weight:800">محتاج حاجة تانية؟</div><div class="muted" style="font-size:13px">القاموس وملخص القواعد والقراءات موجودين في الرئيسية.</div></div></div>'
   +'<button class="btn alt" data-act="go" data-arg="gram" style="margin-top:10px">ملخص القواعد</button><div style="height:8px"></div>'
@@ -618,8 +676,16 @@ function me(){
  +'<div class="sep"></div>'
  +'<div class="row"><div class="grow">سرعة النطق</div>'
  +[0.7,1,1.2].map(function(r){return '<button class="ib" data-act="rate" data-arg="'+r+'" style="'+(S.set.rate===r?"border-color:var(--green);font-weight:700":"")+'">'+r+'×</button>'}).join(" ")+'</div>'
+ +'<div class="sep"></div>'
+ +'<div class="row"><div class="grow">حجم الخط</div>'
+ +[[0,"عادي"],[1,"كبير"],[2,"أكبر"]].map(function(f){return '<button class="ib" data-act="fs" data-arg="'+f[0]+'" style="'+((S.set.fs||0)===f[0]?"border-color:var(--green);font-weight:700":"")+'">'+f[1]+'</button>'}).join(" ")+'</div>'
  +'</div>'
  +'<div class="card"><h2>الاستخدام من غير نت</h2>'+offCard()+'</div>'
+ +'<div class="card"><h2>نسخة احتياطية من تقدمك</h2><div class="muted">لو غيّرت الموبايل أو مسحت التطبيق، تقدر ترجّع تقدمك من ملف.</div>'
+ +'<button class="btn alt" data-act="bak" style="margin-top:10px">احفظ نسخة من تقدمي</button><div style="height:8px"></div>'
+ +'<button class="btn alt" data-act="rst">استرجع من نسخة</button>'
+ +'<input type="file" id="rstf" accept="application/json,.json" style="display:none">'
+ +(BK.msg?'<div class="muted" style="margin-top:8px">'+esc(BK.msg)+'</div>':'')+'</div>'
  +'<div class="card"><div class="row"><div class="grow"><b>شهادتي</b><div class="muted">بتتفتح لما تخلص المستوى أو الكورس كامل</div></div><button class="ib" data-act="go" data-arg="cert">افتح</button></div></div>'
  +badgesCard()
  +'<div class="card"><div class="row"><div class="mm sm">MM</div><div class="grow"><div style="font-size:13px;font-weight:700">محمد ماجد، مالك ومطوّر</div><div class="owner" style="text-align:start;font-size:9.5px">ENG/ MOHAMED MAGED</div></div><button class="ib" data-act="go" data-arg="about">عن التطبيق</button></div></div>'
@@ -740,8 +806,17 @@ function examView(){
   return '<header class="top"><div class="brand"><button class="ib" data-act="go" data-arg="level:'+EX.lv+'">→</button><div><b>امتحان '+EX.lv+'</b></div></div></header>'
    +'<div class="card center"><h2 style="font-size:34px;margin:6px 0">'+pct+'%</h2><div class="muted">'+EX.ok+' من '+EX.qs.length+' صح</div>'
    +'<p style="margin-top:12px">'+(pass?"نجحت — مستواك "+EX.lv+" ثابت.":"محتاج 70% للنجاح. راجع الدروس وجرّب تاني.")+'</p>'
-   +'<div class="sep"></div><button class="btn" data-act="examretry">أعد الامتحان</button><div style="height:8px"></div>'
-   +'<button class="btn alt" data-act="go" data-arg="level:'+EX.lv+'">رجوع للمستوى</button></div>';
+   +'<div class="sep"></div>'
+   +((EX.wrong&&EX.wrong.length)?'<button class="btn" data-act="examwrong">أعد اللي غلطت فيه ('+EX.wrong.length+')</button><div style="height:8px"></div>':'')
+   +'<button class="btn alt" data-act="examretry">أعد الامتحان كله</button><div style="height:8px"></div>'
+   +'<button class="btn alt" data-act="go" data-arg="level:'+EX.lv+'">رجوع للمستوى</button></div>'
+   +((EX.wrong&&EX.wrong.length)?'<div class="card"><h2>اللي غلطت فيه</h2>'+EX.wrong.map(function(idx){
+      var xx=EX.qs[idx],qq=xx.q,les=LMAP[xx.l];
+      return '<div style="padding:10px 0;border-bottom:1px solid var(--line)"><div style="font-weight:700;font-size:14px">'+esc(mix(qq.q))+'</div>'
+       +'<div class="muted" style="margin-top:4px">الصح: <b class="it" style="font-style:normal">'+esc(qq.o[qq.a])+'</b></div>'
+       +(qq.e?'<div class="muted" style="margin-top:4px">'+esc(mix(qq.e))+'</div>':'')
+       +(les?'<button class="ib" data-act="lesson" data-arg="'+les.id+'" style="margin-top:8px">افتح الدرس: '+esc(les.t)+'</button>':'')+'</div>';
+     }).join("")+'</div>':'')
  }
  var x=EX.qs[EX.i],q=x.q;
  return '<header class="top"><div class="brand"><button class="ib" data-act="go" data-arg="level:'+EX.lv+'">→</button><div><b>امتحان '+EX.lv+'</b><small>سؤال '+(EX.i+1)+' من '+EX.qs.length+'</small></div></div></header>'
@@ -1376,8 +1451,8 @@ function render(){
  else if(V.n==="trans")h=transView();
  else h=home();
  var offb=(navigator.onLine===false)?'<div class="offbar">مفيش نت دلوقتي — التطبيق شغّال من الملفات المحفوظة على الجهاز</div>':'';
- app.innerHTML='<div class="tricolore"></div>'+offb+h+(V.n==="lesson"?"":nav());
- document.body.className=S.set.dark?"dark":"";
+ app.innerHTML='<div class="tricolore"></div>'+offb+'<div id="page">'+h+'</div>'+(V.n==="lesson"?"":nav());
+ document.body.className=(S.set.dark?"dark ":"")+"fs"+((S.set.fs||0));
 }
 
 /* ---------- events ---------- */
@@ -1400,14 +1475,22 @@ app.addEventListener("click",function(e){
  else if(act==="next")nextStep();
  else if(act==="pick")pick(+a);
  else if(act==="reveal"){RV.show=true;render()}
- else if(act==="grade"){var w=dueWords()[0];if(w){srsGrade(w,a==="1");addXp(1);RV.n=(RV.n||0)+1;RV.last={w:w,days:S.srs[w]?Math.max(1,S.srs[w].due-dayNum(today())):1};save()}RV.show=false;render()}
+ else if(act==="grade"){var w=dueWords()[0];if(w){srsGrade2(w,+a);addXp(1);RV.n=(RV.n||0)+1;RV.last={w:w,days:S.srs[w]?Math.max(1,S.srs[w].due-dayNum(today())):1};save()}RV.show=false;render()}
+ else if(act==="wall"){if(L&&L.les&&L.les.v)playWords(L.les.v,0)}
+ else if(act==="wslow"){speak(a,0.6)}
+ else if(act==="fs"){S.set.fs=+a;save();render()}
+ else if(act==="bak"){backupNow()}
+ else if(act==="rst"){var rf=document.getElementById("rstf");if(rf)rf.click()}
+ else if(act==="offclear"){if("caches" in window){caches.delete(OFFC).then(function(){OFF={st:"idle",n:0,tot:offFiles().length,size:0};render()})}}
+ else if(act==="plantog"){var pp=a.split(":");S.plan=S.plan||{};var po=S.plan[pp[0]]||(S.plan[pp[0]]={});if(po[pp[1]])delete po[pp[1]];else po[pp[1]]=1;save();render()}
+ else if(act==="examwrong"){var wq=(EX.wrong||[]).map(function(i){return EX.qs[i]});if(wq.length){EX={lv:EX.lv,qs:wq,i:0,pick:-1,ans:false,ok:0,ord:null,wrong:[]};render()}}
  else if(act==="dark"){S.set.dark=!S.set.dark;save();render()}
  else if(act==="rate"){S.set.rate=+a;save();render()}
  else if(act==="goal"){S.set.goal=+a;save();render()}
- else if(act==="restart"){if(L)startLesson(L.les.id)}
- else if(act==="examstart"){EX={lv:a,qs:buildExam(a),i:0,pick:-1,ans:false,ok:0,ord:null};go("exam")}
- else if(act==="examretry"){EX={lv:EX.lv,qs:buildExam(EX.lv),i:0,pick:-1,ans:false,ok:0,ord:null};render()}
- else if(act==="expick"){if(EX.ans)return;EX.pick=+a;EX.ans=true;var eok=EX.ord[+a]===EX.qs[EX.i].q.a;rec(eok);if(eok){EX.ok++;addXp(2)}render()}
+ else if(act==="restart"){if(L)startLesson(L.les.id,true)}
+ else if(act==="examstart"){EX={lv:a,qs:buildExam(a),i:0,pick:-1,ans:false,ok:0,ord:null,wrong:[]};go("exam")}
+ else if(act==="examretry"){EX={lv:EX.lv,qs:buildExam(EX.lv),i:0,pick:-1,ans:false,ok:0,ord:null,wrong:[]};render()}
+ else if(act==="expick"){if(EX.ans)return;EX.pick=+a;EX.ans=true;var eq=EX.qs[EX.i],eok=EX.ord[+a]===eq.q.a;rec(eok);if(eok){EX.ok++;addXp(2)}else{EX.wrong=EX.wrong||[];EX.wrong.push(EX.i);S.miss[eq.q.q]=1;save()}render()}
  else if(act==="exnext"){EX.i++;EX.pick=-1;EX.ans=false;EX.ord=null;render()}
  else if(act==="phcat"){PH=+a;render()}
  else if(act==="flashstart"){FC={on:true,lv:a||"all",list:[],i:0,flip:false,known:0};FC.list=flashDeck();go("flash")}
@@ -1478,6 +1561,7 @@ app.addEventListener("input",function(e){
  var el=e.target;if(!el)return;var k=el.getAttribute("data-input");
  if(k==="name"){S.name=el.value;save()}
  if(k==="dict"&&!S.usedDict){S.usedDict=1;save()}
+ if(k==="lsearch"){LSQ=el.value;var lbox=document.getElementById("lres");if(lbox)lbox.innerHTML=lesSearchRows(LSQ)}
  if(k==="dict"){DQ=el.value;var box=document.getElementById("dlist");if(box)box.innerHTML=dictRows(DQ);}
  else if(k==="gram"){GR.q=el.value;var gl=document.getElementById("glist");if(gl)gl.innerHTML=grRows();}
  else if(k==="write"){WR.typed=el.value;}
@@ -1487,6 +1571,7 @@ app.addEventListener("input",function(e){
 app.addEventListener("change",function(e){
  var el=e.target;if(!el)return;
  if(el.getAttribute("data-input")==="name"){S.name=(el.value||"").trim();save();render()}
+ if(el.id==="rstf"&&el.files&&el.files[0])restoreFile(el.files[0]);
 });
 window.addEventListener("online",function(){render()});
 window.addEventListener("offline",function(){render()});
