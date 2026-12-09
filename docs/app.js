@@ -63,9 +63,20 @@ function nextLesson(){
  return LESSONS[LESSONS.length-1];
 }
 var INT=[0,1,3,7,16,35];
-function dueWords(){var d=dayNum(today());return Object.keys(S.srs).filter(function(k){return S.srs[k].due<=d&&WORD[k]})}
+function dueWords(){var d=dayNum(today());return Object.keys(S.srs).filter(function(k){return S.srs[k].due<=d&&WORD[k]}).sort(function(a,b){return (S.srs[a].due-S.srs[b].due)||((S.srs[a].box||0)-(S.srs[b].box||0))})}
 function srsAdd(w){if(!S.srs[w])S.srs[w]={box:0,due:dayNum(today())+1};}
 function srsGrade(w,ok){var s=S.srs[w]||(S.srs[w]={box:0,due:0});s.box=ok?Math.min(s.box+1,INT.length-1):0;s.due=dayNum(today())+Math.max(INT[s.box],1);save()}
+function dueCount(){return dueWords().length}
+function srsUpcoming(n){
+ var d=dayNum(today()),out=[],later=0,i;
+ for(i=0;i<n;i++)out.push(0);
+ Object.keys(S.srs).forEach(function(k){
+  if(!WORD[k])return;
+  var dd=S.srs[k].due-d;
+  if(dd<=0)out[0]++;else if(dd<n)out[dd]++;else later++;
+ });
+ return {days:out,later:later};
+}
 
 /* ---------- speech ---------- */
 var CB={},cbN=0;
@@ -89,7 +100,7 @@ function playSeq(lines,i){
 }
 
 /* ---------- views ---------- */
-var V={n:"home",a:null}, RV={show:false}, L=null, PL={i:0,ans:[],correct:0,done:false,ord:null}, DQ="", DLV="all", DFAV=false, TR={ord:null,i:0,typed:"",done:false,ok:false,correct:0};
+var V={n:"home",a:null}, RV={show:false,n:0,last:null}, CT={k:"all",msg:""}, OFF={st:"idle",n:0,tot:0}, OFFC="andiamo-offline", L=null, PL={i:0,ans:[],correct:0,done:false,ord:null}, DQ="", DLV="all", DFAV=false, TR={ord:null,i:0,typed:"",done:false,ok:false,correct:0};
 var CH={st:"idle",left:60,score:0,q:null,ord:null,pick:-1,ans:false,timer:null,pool:[],sec:60,lv:"mid"};
 var CHLV={easy:["A1","A2"],mid:["A1","A2","B1","B2"],hard:["B1","B2","C1","C2"]};
 var CHLVA={easy:"سهل",mid:"متوسط",hard:"صعب"};
@@ -126,7 +137,7 @@ function lvlRow(l){
  var d=lvDone(l),p=l.lessons.length?Math.round(100*d/l.lessons.length):0;
  return '<div class="lvl" data-act="level" data-arg="'+l.id+'"><div class="badge" style="background:'+l.color+'">'+l.id+'</div>'
  +'<div class="grow"><div class="nm">'+esc(l.name)+' <span class="muted it" style="font-size:12px">'+esc(l.it)+'</span></div>'
- +'<div class="sub">'+d+' / '+l.lessons.length+' دروس</div><div class="bar"><i style="width:'+p+'%;background:'+l.color+'"></i></div></div></div>';
+ +'<div class="sub">'+d+' / '+l.lessons.length+' دروس · '+p+'%</div><div class="bar"><i style="width:'+p+'%;background:'+l.color+'"></i></div></div></div>';
 }
 function goalCard(){
  var t=today(),goal=S.set.goal||20,xp=S.daily[t]||0,pc=Math.min(100,Math.round(100*xp/goal)),hit=xp>=goal;
@@ -139,13 +150,14 @@ function home(){
  var nd=nextLesson(),done=totalDone(),p=Math.round(100*done/LESSONS.length);
  return '<header class="top"><div class="brand"><span class="mark">A</span><div><b>أنديامو</b><small>إيطالي من الصفر للاحتراف</small></div></div>'
  +'<button class="ver" data-act="go" data-arg="changes">v'+VER+'</button></header>'
+ +'<div class="ownerstrip"><span class="mm xs">MM</span><span>محمد ماجد، مالك ومطوّر</span></div>'
  +'<div class="card"><div class="row">'+ring(p)+'<div class="grow"><h2 style="margin:0">أهلاً بيك</h2>'
  +'<div class="muted">خلصت '+done+' من '+LESSONS.length+' درس</div>'
  +'<div class="muted">المستوى الحالي: '+nd.lv+'</div></div></div><div class="sep"></div>'
  +'<button class="btn" data-act="lesson" data-arg="'+nd.id+'">'+(done?"كمّل: ":"ابدأ: ")+esc(nd.t)+'</button></div>'
  +'<div class="stats"><div class="stat"><b>'+(S.streak||0)+'</b><span>يوم متتابع</span></div>'
  +'<div class="stat"><b>'+S.xp+'</b><span>نقطة</span></div>'
- +'<div class="stat"><b>'+Object.keys(S.srs).length+'</b><span>كلمة للمراجعة</span></div></div>'
+ +'<div class="stat"><b>'+dueCount()+'</b><span>مستحقة للمراجعة</span></div></div>'
  +goalCard()
  +wordCard(dailyWord())
  +'<div class="card"><div class="row"><div class="grow"><h3 style="margin:0">مش عارف تبدأ منين؟</h3><div class="muted">12 سؤال يحدّدوا مستواك في دقيقتين</div></div><button class="ib" data-act="go" data-arg="place">اختبر نفسك</button></div></div>'
@@ -157,8 +169,9 @@ function home(){
  +'<div class="row" style="margin:12px 0"><button class="btn" data-act="go" data-arg="challenge" style="flex:1">تحدي الوقت · 60 ثانية أو 3 دقايق</button><button class="btn alt" data-act="go" data-arg="gram" style="flex:1">ملخص القواعد</button></div>'
  +'<div class="row" style="margin:12px 0"><button class="btn" data-act="go" data-arg="prep" style="flex:1">مراجعة قبل الامتحان</button><button class="btn alt" data-act="go" data-arg="mist" style="flex:1">دفتر أخطائي</button></div>'
  +'<div class="row" style="margin:12px 0"><button class="btn" data-act="go" data-arg="plan" style="flex:1">خطة الأسبوع</button><button class="btn alt" data-act="go" data-arg="prog" style="flex:1">تقدّمي بالتفصيل</button></div>'
+ +'<div class="row" style="margin:12px 0"><button class="btn alt" data-act="go" data-arg="cert" style="flex:1">شهادتي'+((allCertOk()||LV.some(function(x){return lvCertOk(x.id)}))?' · جاهزة':'')+'</button><button class="btn alt" data-act="go" data-arg="me" style="flex:1">الإعدادات</button></div>'
  +'<div class="card"><h2>المستويات</h2>'+LV.map(lvlRow).join("")+'</div>'
- +'<div class="sitefoot"><div class="mm sm">MM</div><div class="owner">ENG/ MOHAMED MAGED · OWNER &amp; DESIGNER</div><div class="foot" style="padding:0">أنديامو v'+VER+' · تعليم الإيطالية بالعربي</div></div>';
+ +'<div class="sitefoot"><div class="mm sm">MM</div><div class="ownerar">محمد ماجد، مالك ومطوّر</div><div class="owner">ENG/ MOHAMED MAGED · OWNER &amp; DEVELOPER</div><div class="foot" style="padding:0">أنديامو v'+VER+' · تعليم الإيطالية بالعربي</div></div>';
 }
 function levels(){
  return '<header class="top"><div class="brand"><span class="mark">A</span><div><b>المستويات</b><small>من A1 للإتقان C2</small></div></div></header>'
@@ -167,9 +180,15 @@ function levels(){
 }
 function level(id){
  var l=lvById(id);if(!l)return home();
- var d=lvDone(l);
+ var d=lvDone(l),pct=lvPct(l),nxt=null;
+ for(var k=0;k<l.lessons.length;k++){if(!S.done[l.lessons[k].id]){nxt=l.lessons[k];break}}
  return '<header class="top"><div class="brand"><button class="ib" data-act="go" data-arg="levels">→</button><div><b>'+l.id+' · '+esc(l.name)+'</b><small class="it">'+esc(l.it)+'</small></div></div></header>'
  +'<div class="card"><p style="margin:0">'+esc(l.desc)+'</p><div class="muted" style="margin-top:8px">'+d+' / '+l.lessons.length+' دروس مكتملة</div></div>'
+ +'<div class="card"><div class="row"><div class="grow"><b>تقدّمك في '+l.id+'</b><div class="muted">'+d+' من '+l.lessons.length+' دروس مكتملة</div></div><b dir="ltr" style="font-size:20px;color:'+l.color+'">'+pct+'%</b></div>'
+ +'<div class="bar" style="margin-top:10px;height:9px"><i style="width:'+pct+'%;background:'+l.color+'"></i></div>'
+ +'<div style="height:10px"></div>'
+ +(nxt?'<button class="btn" data-act="lesson" data-arg="'+nxt.id+'">التالي: '+esc(nxt.t)+'</button>':'<button class="btn alt" data-act="examstart" data-arg="'+l.id+'">كل الدروس خلصت — امتحن المستوى</button>')
+ +'</div>'
  +'<div class="card"><div class="row"><div class="grow"><h3 style="margin:0">امتحان '+l.id+'</h3><div class="muted">10 أسئلة من دروس المستوى · النجاح 70%'+((S.exam&&S.exam[l.id])?' · أفضل نتيجة '+S.exam[l.id]+'%':'')+'</div></div>'
  +'<button class="ib" data-act="examstart" data-arg="'+l.id+'">ابدأ</button></div></div>'
  +'<div class="card">'+l.lessons.map(function(x){
@@ -177,14 +196,198 @@ function level(id){
    return '<div class="les '+(dn?"done":"")+'" data-act="lesson" data-arg="'+x.id+'"><div class="dot">'+(dn?"✓":"▶")+'</div><div class="grow"><div class="t">'+esc(x.t)+'</div><div class="e it">'+esc(x.it)+'</div></div></div>';
  }).join("")+'</div>';
 }
+
+/* ---------- الاختبار السريع بعد الدرس ---------- */
+function buildQuiz(les){
+ var pool=(les.v||[]).map(function(w){return {it:w[0],ar:w[1]}});
+ if(pool.length<3)return [];
+ var all=Object.keys(WORD).map(function(k){return {it:k,ar:WORD[k].ar}});
+ var picks=order(pool.length).slice(0,Math.min(4,pool.length)),qs=[],seen={};
+ picks.forEach(function(pi,pos){
+  var w=pool[pi];if(!w||seen[w.it])return;seen[w.it]=1;
+  var dir=pos%2===0,correct=dir?w.ar:w.it,opts=[correct],guard=0;
+  while(opts.length<3&&guard<400){
+   guard++;
+   var c=all[Math.floor(Math.random()*all.length)];
+   if(!c)continue;
+   var v=dir?c.ar:c.it;
+   if(!v||opts.indexOf(v)>=0)continue;
+   opts.push(v);
+  }
+  if(opts.length<3)return;
+  var ord=order(opts.length),o=ord.map(function(k){return opts[k]}),a=ord.indexOf(0);
+  qs.push({q:dir?("إيه معنى «"+w.it+"»؟"):("إزاي تقول «"+w.ar+"» بالإيطالي؟"),o:o,a:a,e:dir?("«"+w.it+"» = "+w.ar):("«"+w.ar+"» = "+w.it),w:w.it});
+ });
+ return qs;
+}
+function qzPick(k){
+ if(!L||L.qza)return;
+ var qz=L.qz||[],cur=qz[L.qzi];if(!cur)return;
+ L.qzp=k;L.qza=true;
+ var ok=L.qzord[k]===cur.a;rec(ok);
+ if(ok){L.qzok++;addXp(2)}
+ if(cur.w)srsGrade(cur.w,ok);
+ save();render();
+}
+
+/* ---------- الشهادة ---------- */
+function lvPct(l){var d=lvDone(l);return l.lessons.length?Math.round(100*d/l.lessons.length):0}
+function lvExam(id){return (S.exam&&S.exam[id])||0}
+function lvCertOk(id){var l=lvById(id);if(!l)return false;return lvDone(l)===l.lessons.length&&lvExam(id)>=70}
+function allCertOk(){return LV.every(function(l){return lvCertOk(l.id)})}
+function certKeyLabel(k){
+ if(k==="all")return "الكورس كامل · من A1 إلى C2";
+ var l=lvById(k);return l?(k+" · "+l.name):k;
+}
+function certPct(k){return k==="all"?Math.round(100*totalDone()/LESSONS.length):lvPct(lvById(k))}
+function certIssue(k){
+ S.cert=S.cert||{};
+ if(!S.cert[k]){S.cert[k]={date:today(),pct:certPct(k)};save()}
+ return S.cert[k];
+}
+function certDateAr(iso){var p=String(iso).split("-");return p[2]+"/"+p[1]+"/"+p[0]}
+function certPage(){
+ var aok=allCertOk(),ap=Math.round(100*totalDone()/LESSONS.length);
+ var rows=LV.map(function(l){
+  var ok=lvCertOk(l.id),d=lvDone(l),ex=lvExam(l.id),p=lvPct(l),need=[];
+  if(d<l.lessons.length)need.push("فاضل "+(l.lessons.length-d)+" درس");
+  if(ex<70)need.push("امتحان المستوى 70% أو أكتر");
+  var can=ok&&!!(S.name&&S.name.trim());
+  return '<div class="lvl" '+(can?'data-act="certopen" data-arg="'+l.id+'"':'')+'>'
+   +'<div class="badge" style="background:'+(ok?l.color:"var(--muted)")+'">'+(ok?"✓":l.id)+'</div>'
+   +'<div class="grow"><div class="nm">'+l.id+' · '+esc(l.name)+(ok?' <span class="pill">جاهزة</span>':'')+'</div>'
+   +'<div class="sub">'+(ok?(can?"اضغط تفتح الشهادة":"اكتب اسمك الأول"):need.join(" · "))+'</div>'
+   +'<div class="bar"><i style="width:'+p+'%;background:'+l.color+'"></i></div></div></div>';
+ }).join("");
+ return '<header class="top"><div class="brand"><span class="mark" style="background:var(--gold)">'+ic("book",22)+'</span><div><b>الشهادة</b><small>بتتفتح بعد ما تخلص فعلاً</small></div></div></header>'
+ +'<div class="card"><h2>اسمك على الشهادة</h2>'
+ +'<input id="nm" data-input="name" value="'+esc(S.name||"")+'" placeholder="اكتب اسمك زي ما تحب يظهر على الشهادة" style="width:100%;border:1.5px solid var(--line);border-radius:12px;padding:12px;font-family:inherit;font-size:15px;background:var(--bg);color:var(--ink)">'
+ +'<div class="muted" style="margin-top:6px">'+(S.name&&S.name.trim()?"الاسم محفوظ وهيتكتب على الشهادة":"محتاج تكتب اسمك قبل ما الشهادة تتفتح")+'</div></div>'
+ +'<div class="card"><div class="row"><div class="grow"><b>شهادة الكورس كامل</b><div class="muted">'+(aok?"جاهزة — كل المستويات خلصت وكل الامتحانات عدّت":"لازم تخلص دروس المستويات الستة وتعدّي امتحان كل مستوى بـ70% أو أكتر")+'</div>'
+ +(aok?'<div class="bar" style="margin-top:8px"><i style="width:100%"></i></div>':'<div class="bar" style="margin-top:8px"><i style="width:'+ap+'%"></i></div>')+'</div>'
+ +(aok&&S.name&&S.name.trim()?'<button class="ib" data-act="certopen" data-arg="all">افتح</button>':'<b dir="ltr">'+ap+'%</b>')+'</div></div>'
+ +'<div class="card"><h2>شهادات المستويات</h2>'+rows+'</div>'
+ +'<div class="card"><div class="muted">الشهادة فيها اسمك وتاريخ الإتمام ونسبة إنجازك، وعليها علامة MM واسم صاحب التطبيق. تقدر تحفظها صورة أو PDF أو تشاركها من هنا.</div></div>';
+}
+function certView(k){
+ var ok=(k==="all")?allCertOk():lvCertOk(k);
+ if(!ok||!(S.name&&S.name.trim()))return certPage();
+ var c=certIssue(k),pct=c.pct;
+ return '<header class="top noprint"><div class="brand"><button class="ib" data-act="go" data-arg="cert">→</button><div><b>الشهادة</b><small>'+esc(certKeyLabel(k))+'</small></div></div></header>'
+ +'<div class="certwrap"><div class="cert" id="certcard">'
+ +'<div class="mm lg" style="margin:0 auto 10px">MM</div>'
+ +'<div class="ctitle">شهادة إتمام</div>'
+ +'<div class="csub">أنديامو · تعلّم الإيطالية من الصفر للاحتراف</div>'
+ +'<div class="cfor">تُمنح هذه الشهادة إلى</div>'
+ +'<div class="cname">'+esc(S.name)+'</div>'
+ +'<div class="cline"></div>'
+ +'<div class="clv">'+esc(certKeyLabel(k))+'</div>'
+ +'<div class="cmeta"><div><b dir="ltr">'+pct+'%</b><span>نسبة الإنجاز</span></div><div><b dir="ltr">'+certDateAr(c.date)+'</b><span>تاريخ الإتمام</span></div></div>'
+ +'<div class="cown"><b>محمد ماجد، مالك ومطوّر</b><small>ENG/ MOHAMED MAGED · OWNER &amp; DEVELOPER</small></div>'
+ +'</div></div>'
+ +'<div class="noprint"><button class="btn" data-act="certsave">حفظ الشهادة كصورة</button><div style="height:8px"></div>'
+ +'<button class="btn alt" data-act="certshare">مشاركة الشهادة</button><div style="height:8px"></div>'
+ +'<button class="btn alt" data-act="certpdf">حفظ PDF (طباعة)</button>'
+ +(CT.msg?'<div class="muted" style="margin-top:10px;text-align:center">'+esc(CT.msg)+'</div>':'')+'</div>';
+}
+function rrect(x,px,py,w,h,r){x.beginPath();x.moveTo(px+r,py);x.lineTo(px+w-r,py);x.quadraticCurveTo(px+w,py,px+w,py+r);x.lineTo(px+w,py+h-r);x.quadraticCurveTo(px+w,py+h,px+w-r,py+h);x.lineTo(px+r,py+h);x.quadraticCurveTo(px,py+h,px,py+h-r);x.lineTo(px,py+r);x.quadraticCurveTo(px,py,px+r,py);x.closePath()}
+function certCanvas(k){
+ var c=document.createElement("canvas");c.width=1240;c.height=1754;
+ var x=c.getContext("2d"),c2=certIssue(k),pct=c2.pct;
+ x.textAlign="center";x.textBaseline="middle";x.direction="rtl";
+ x.fillStyle="#FAF4E8";x.fillRect(0,0,1240,1754);
+ x.strokeStyle="#0F5A45";x.lineWidth=12;x.strokeRect(46,46,1148,1662);
+ x.strokeStyle="#D9A93C";x.lineWidth=3;x.strokeRect(70,70,1100,1614);
+ x.fillStyle="#0F5A45";rrect(x,556,150,128,128,30);x.fill();
+ x.fillStyle="#FAF4E8";x.font="italic 66px Georgia, 'Times New Roman', serif";x.fillText("MM",620,216);
+ x.fillStyle="#0F5A45";x.font="bold 66px 'Segoe UI', Tahoma, sans-serif";x.fillText("شهادة إتمام",620,352);
+ x.fillStyle="#7A7264";x.font="28px 'Segoe UI', Tahoma, sans-serif";x.fillText("أنديامو · تعلّم الإيطالية من الصفر للاحتراف",620,404);
+ x.strokeStyle="#D9A93C";x.lineWidth=2;x.beginPath();x.moveTo(420,444);x.lineTo(820,444);x.stroke();
+ x.fillStyle="#221F1A";x.font="bold 44px 'Segoe UI', Tahoma, sans-serif";x.fillText(certKeyLabel(k),620,510);
+ x.fillStyle="#7A7264";x.font="32px 'Segoe UI', Tahoma, sans-serif";x.fillText("تُمنح هذه الشهادة إلى",620,610);
+ x.fillStyle="#0F5A45";x.font="bold 74px 'Segoe UI', Tahoma, sans-serif";x.fillText(S.name||"",620,700);
+ x.strokeStyle="#E8DFCC";x.lineWidth=2;x.beginPath();x.moveTo(280,762);x.lineTo(960,762);x.stroke();
+ x.fillStyle="#7A7264";x.font="26px 'Segoe UI', Tahoma, sans-serif";x.fillText("نسبة الإنجاز",620,812);
+ x.direction="ltr";x.fillStyle="#221F1A";x.font="bold 46px 'Segoe UI', Tahoma, sans-serif";x.fillText(pct+"%",620,866);x.direction="rtl";
+ x.fillStyle="#7A7264";x.font="26px 'Segoe UI', Tahoma, sans-serif";x.fillText("تاريخ الإتمام: "+certDateAr(c2.date),620,924);
+ x.strokeStyle="#0F5A45";x.lineWidth=4;x.beginPath();x.arc(620,1150,112,0,Math.PI*2);x.stroke();
+ x.strokeStyle="#D9A93C";x.lineWidth=2;x.beginPath();x.arc(620,1150,96,0,Math.PI*2);x.stroke();
+ x.fillStyle="#0F5A45";x.font="italic 60px Georgia, 'Times New Roman', serif";x.fillText("MM",620,1152);
+ x.fillStyle="#7A7264";x.font="22px 'Segoe UI', Tahoma, sans-serif";x.fillText("أنديامو",620,1290);
+ x.fillStyle="#221F1A";x.font="bold 34px 'Segoe UI', Tahoma, sans-serif";x.fillText("محمد ماجد، مالك ومطوّر",620,1470);
+ x.fillStyle="#7A7264";x.font="22px Georgia, 'Times New Roman', serif";x.fillText("ENG/ MOHAMED MAGED · OWNER & DEVELOPER",620,1516);
+ x.fillStyle="#7A7264";x.font="20px 'Segoe UI', Tahoma, sans-serif";x.fillText("أنديامو · تعليم الإيطالية بالعربي",620,1570);
+ return c;
+}
+function certSave(){
+ var c=certCanvas(CT.k);
+ c.toBlob(function(b){
+  if(!b){CT.msg="مقدرتش أجهّز الصورة";render();return}
+  var u=URL.createObjectURL(b),a=document.createElement("a");
+  a.href=u;a.download="andiamo-certificate.png";document.body.appendChild(a);a.click();a.remove();
+  setTimeout(function(){URL.revokeObjectURL(u)},5000);
+  CT.msg="الصورة اتحفظت في التنزيلات";render();
+ },"image/png");
+}
+function certShare(){
+ var c=certCanvas(CT.k);
+ c.toBlob(function(b){
+  if(!b){CT.msg="مقدرتش أجهّز الصورة";render();return}
+  var f=null;
+  try{f=new File([b],"andiamo-certificate.png",{type:"image/png"})}catch(e){f=null}
+  if(f&&navigator.canShare&&navigator.canShare({files:[f]})){
+   navigator.share({files:[f],title:"شهادة أنديامو"}).then(function(){CT.msg="تمت المشاركة";render()}).catch(function(){CT.msg="المشاركة اتلغت";render()});
+  }else{CT.msg="المشاركة مش متاحة هنا — احفظ الصورة وشاركها من معرض الصور";render()}
+ },"image/png");
+}
+
+/* ---------- الاستخدام من غير نت ---------- */
+function offFiles(){
+ var out=["./","./index.html","./style.css","./app.js","./manifest.json","./icon-192.png","./icon-512.png"];
+ var ss=document.querySelectorAll("script[src]");
+ for(var i=0;i<ss.length;i++){var src=ss[i].getAttribute("src");if(src&&src.indexOf("data/")===0)out.push("./"+src)}
+ return out;
+}
+function offDownload(){
+ if(!("caches" in window)){OFF={st:"no",n:0,tot:0};render();return}
+ var files=offFiles();
+ OFF={st:"busy",n:0,tot:files.length};render();
+ caches.open(OFFC).then(function(c){
+  var done=0;
+  return files.reduce(function(pr,f){
+   return pr.then(function(){return c.add(f).then(function(){done++}).catch(function(){})});
+  },Promise.resolve()).then(function(){
+   return c.keys().then(function(ks){
+    OFF={st:ks.length>=files.length?"done":"part",n:ks.length,tot:files.length};render();
+   });
+  });
+ }).catch(function(){OFF={st:"err",n:0,tot:files.length};render()});
+}
+function offProbe(){
+ if(!("caches" in window)){OFF={st:"no",n:0,tot:0};return}
+ var tot=offFiles().length;
+ caches.open(OFFC).then(function(c){return c.keys()}).then(function(ks){
+  var st=ks.length===0?"idle":(ks.length>=tot?"done":"part");
+  if(st!==OFF.st||ks.length!==OFF.n){OFF={st:st,n:ks.length,tot:tot};if(V.n==="me")render()}
+ }).catch(function(){});
+}
+function offCard(){
+ if(OFF.st==="no")return '<div class="muted">المتصفح ده مش بيدعم الحفظ للأوفلاين. النسخة المثبتة (APK) فيها كل الدروس جواها فبتشتغل من غير نت.</div>';
+ if(OFF.st==="busy")return '<div class="muted">بيحفظ '+OFF.tot+' ملف… استنى لحظة.</div>';
+ if(OFF.st==="done")return '<div class="row"><div class="grow"><b>محفوظ على الجهاز</b><div class="muted">'+OFF.n+' ملف · الدروس والقواعد والحوارات شغالة من غير نت</div></div><button class="ib" data-act="offload">تحديث</button></div>';
+ if(OFF.st==="part")return '<div class="row"><div class="grow"><b>محفوظ جزء</b><div class="muted">'+OFF.n+' من '+OFF.tot+' ملف · كمّل التحميل عشان كل حاجة تشتغل أوفلاين</div></div><button class="ib" data-act="offload">كمّل</button></div>';
+ if(OFF.st==="err")return '<div class="row"><div class="grow"><b>التحميل ما كملش</b><div class="muted">جرّب تاني وانت متصل بالنت</div></div><button class="ib" data-act="offload">جرّب تاني</button></div>';
+ return '<div class="row"><div class="grow"><b>نزّل كل الدروس</b><div class="muted">'+offFiles().length+' ملف · بعدها التطبيق يشتغل من غير نت</div></div><button class="ib" data-act="offload">نزّل</button></div>';
+}
+
 function startLesson(id){
  var les=LMAP[id];if(!les)return;
- L={les:les,step:0,qi:0,correct:0,picked:-1,answered:false,opts:null};
+ L={les:les,step:0,qi:0,correct:0,picked:-1,answered:false,opts:null,qz:buildQuiz(les),qzi:0,qzok:0,qzp:-1,qza:false,qzord:null,lesPct:null};
  V={n:"lesson",a:id};render();try{window.scrollTo(0,0)}catch(e){}
 }
 function lesson(){
  if(!L)return home();
- var l=L.les,s=L.step,steps=["المفردات","القاعدة","الحوار","تمرين"],body="";
+ var l=L.les,s=L.step,steps=["المفردات","القاعدة","الحوار","تمرين","اختبار"],body="";
  var head='<header class="top"><div class="brand"><button class="ib" data-act="back">→</button><div><b style="font-size:15px">'+esc(l.t)+'</b><small class="it">'+esc(l.it)+'</small></div></div>'
   +'<button class="ver" data-act="go" data-arg="level:'+l.lv+'">إغلاق</button></header>';
  var tabs='<div class="tabs">'+steps.map(function(t,i){return '<span class="'+(i===s?"on":"")+'">'+t+'</span>'}).join("")+'</div>';
@@ -223,12 +426,32 @@ function lesson(){
     +'</div>'
     +(L.answered?'<button class="btn" data-act="next">'+(L.qi+1<qs.length?"السؤال اللي بعده ›":"شوف النتيجة ›")+'</button>':'');
   }
+ }else if(s===4){
+  var qz=L.qz||[],qc=qz[L.qzi];
+  if(!qc){
+   body='<div class="card center"><p class="muted">الدرس ده مفيهوش كلمات كفاية لاختبار سريع.</p><button class="btn" data-act="next">شوف النتيجة ›</button></div>';
+  }else{
+   if(!L.qzord){L.qzord=order(qc.o.length)}
+   body='<div class="card"><div class="muted">اختبار سريع · سؤال '+(L.qzi+1)+' من '+qz.length+' · صح '+L.qzok+'</div>'
+    +'<h2 style="margin-top:6px">'+esc(mix(qc.q))+'</h2>'
+    +L.qzord.map(function(oi,k){
+      var cls="qopt";
+      if(L.qza){if(oi===qc.a)cls+=" ok";else if(k===L.qzp)cls+=" no";}
+      else if(k===L.qzp)cls+=" sel";
+      return '<button class="'+cls+'" data-act="pick" data-arg="'+k+'">'+esc(mix(qc.o[oi]))+'</button>';
+    }).join("")
+    +(L.qza?'<div class="exp">'+esc(mix(qc.e))+'</div>':'')
+    +'</div>'
+    +(L.qza?'<button class="btn" data-act="next">'+(L.qzi+1<qz.length?"السؤال اللي بعده ›":"شوف النتيجة ›")+'</button>':'');
+  }
  }else{
-  var tot=(l.q||[]).length,pctq=tot?Math.round(100*L.correct/tot):100;
-  body='<div class="card center"><h2 style="font-size:34px;margin:6px 0">'+pctq+'%</h2><div class="muted">نتيجة التمرين</div>'
+  var tot=(l.q||[]).length,pctq=(L.lesPct!=null)?L.lesPct:(tot?Math.round(100*L.correct/tot):100);
+  var qzt=(L.qz||[]).length,qzp=qzt?Math.round(100*L.qzok/qzt):null;
+  body='<div class="card center"><h2 style="font-size:34px;margin:6px 0">'+pctq+'%</h2><div class="muted">نتيجة تمرين الدرس</div>'
    +'<p class="muted">'+L.correct+' من '+tot+' صح</p>'
-   +'<p>اتعلمت '+l.v.length+' كلمة جديدة من '+esc(l.it)+'</p>'
+   +(qzp!==null?'<div class="sep"></div><div class="big" style="font-size:24px">'+qzp+'%</div><div class="muted">الاختبار السريع · '+L.qzok+' من '+qzt+'</div>':'')
    +'<div class="sep"></div>'
+   +'<p class="muted">كلمات الدرس دخلت جدول المراجعة، وأول ميعاد ليها بكرة.</p>'
    +'<button class="btn" data-act="go" data-arg="home">رجوع للرئيسية</button>'
    +'<div style="height:8px"></div>'
    +'<button class="btn alt" data-act="restart">أعد الدرس</button></div>';
@@ -241,15 +464,27 @@ function nextStep(){
   var qs=L.les.q||[];
   if(L.qi+1<qs.length){L.qi++;L.picked=-1;L.answered=false;L.opts=null;}
   else{
-   var tot=qs.length,pctq=tot?Math.round(100*L.correct/tot):100;
-   L.step=4;
+   var tot=qs.length;
+   L.lesPct=tot?Math.round(100*L.correct/tot):100;
    if(!S.done[L.les.id]){S.done[L.les.id]=1;addXp(10+L.correct*3);(L.les.v||[]).forEach(function(w){srsAdd(w[0])});save()}
+   if((L.qz||[]).length){L.step=4;L.qzi=0;L.qzok=0;L.qzp=-1;L.qza=false;L.qzord=null}
+   else L.step=5;
+  }
+ }else if(L.step===4){
+  var zs=L.qz||[];
+  if(L.qzi+1<zs.length){L.qzi++;L.qzp=-1;L.qza=false;L.qzord=null;}
+  else{
+   var zt=zs.length,zp=zt?Math.round(100*L.qzok/zt):0;
+   S.qz=S.qz||{};S.qz[L.les.id]=zp;save();
+   L.step=5;
   }
  }else L.step++;
  render();try{window.scrollTo(0,0)}catch(e){}
 }
 function pick(k){
- if(!L||L.answered)return;
+ if(!L)return;
+ if(L.step===4)return qzPick(k);
+ if(L.answered)return;
  var cur=L.les.q[L.qi];
  L.picked=k;L.answered=true;
  var okk=L.opts[k]===cur.a;rec(okk);
@@ -258,19 +493,26 @@ function pick(k){
  render();
 }
 function review(){
- var due=dueWords();
+ var due=dueWords(),up=srsUpcoming(7);
  var head='<header class="top"><div class="brand"><span class="mark" style="background:var(--terra)">'+ic("rev",22)+'</span><div><b>المراجعة</b><small>تكرار متباعد للكلمات</small></div></div></header>';
+ var sched='<div class="card"><h2>جدول المراجعة</h2><div class="muted">كل كلمة بترجع لك في ميعادها: بكرة، بعد 3 أيام، بعد أسبوع، بعد 16 يوم، بعد 35 يوم. لو عرفتها الفترة بتطول، ولو صعبت عليك بترجع من الأول.</div><div class="sep"></div>'
+  +[["مستحقة النهاردة",up.days[0]],["بكرة",up.days[1]],["بعد يومين",up.days[2]],["بعد 3 أيام",up.days[3]],["بعد 4 أيام",up.days[4]],["بعد 5 أيام",up.days[5]],["بعد 6 أيام",up.days[6]],["أبعد من كده",up.later]].map(function(r){
+    return '<div class="row" style="padding:6px 0;border-bottom:1px solid var(--line)"><div class="grow" style="font-size:14px">'+r[0]+'</div><b dir="ltr" style="font-size:15px">'+r[1]+'</b></div>';
+   }).join("")
+  +'<div class="muted" style="margin-top:8px">إجمالي الكلمات في جدول المراجعة: '+Object.keys(S.srs).length+' كلمة</div></div>';
  if(!due.length){
-  return head+'<div class="card center"><div style="color:var(--green)">'+ic("rev",40)+'</div><h2>مفيش كلمات مستحقة</h2>'
-  +'<p class="muted">الكلمات اللي بتتعلمها بترجع لك في مواعيد محسوبة: بكرة، بعد 3 أيام، بعد أسبوع…</p>'
-  +'<button class="btn" data-act="go" data-arg="levels">اختار مستوى وابدأ</button></div>';
+  return head+'<div class="card center"><div style="color:var(--green)">'+ic("rev",40)+'</div><h2>مفيش كلمات مستحقة دلوقتي</h2>'
+  +'<p class="muted">خلص درس أو اختباره السريع، والكلمات هتدخل الجدول وتظهر لك في ميعادها.</p>'
+  +'<button class="btn" data-act="go" data-arg="levels">اختار مستوى وابدأ</button></div>'+sched;
  }
  var w=due[0],it=WORD[w];
- return head+'<div class="card center"><div class="muted">باقي '+due.length+' كلمة</div>'
+ return head+'<div class="card center"><div class="muted">فاضل '+due.length+' كلمة في الجولة · راجعتها دلوقتي '+RV.n+'</div>'
+  +(RV.last?'<div class="exp" style="margin-top:10px">'+esc(mix("«"+RV.last.w+"» هترجع لك "+(RV.last.days<=1?"بكرة":"بعد "+RV.last.days+" يوم")))+'</div>':'')
   +'<div class="it" style="font-size:34px;margin:18px 0">'+esc(w)+'</div>'
   +(RV.show?'<div class="big" style="font-size:20px">'+esc(it.ar)+'</div><div class="muted">'+it.lv+'</div>':'<button class="btn alt" data-act="reveal">اعرض المعنى</button>')
   +'<div class="row" style="justify-content:center;margin-top:14px"><button class="ib" data-act="play" data-arg="'+esc(w)+'">'+ic("snd",18)+' اسمع</button></div></div>'
-  +(RV.show?'<div class="row"><button class="btn" data-act="grade" data-arg="1">عرفتها ✓</button><button class="btn alt" data-act="grade" data-arg="0">صعبة ↻</button></div>':'');
+  +(RV.show?'<div class="row"><button class="btn" data-act="grade" data-arg="1">عرفتها ✓</button><button class="btn alt" data-act="grade" data-arg="0">صعبة ↻</button></div>':'')
+  +sched;
 }
 function wdShort(d){return ["أحد","اتنين","تلاتا","أربعا","خميس","جمعة","سبت"][d.getDay()]}
 function lastDays(n){
@@ -377,8 +619,10 @@ function me(){
  +'<div class="row"><div class="grow">سرعة النطق</div>'
  +[0.7,1,1.2].map(function(r){return '<button class="ib" data-act="rate" data-arg="'+r+'" style="'+(S.set.rate===r?"border-color:var(--green);font-weight:700":"")+'">'+r+'×</button>'}).join(" ")+'</div>'
  +'</div>'
+ +'<div class="card"><h2>الاستخدام من غير نت</h2>'+offCard()+'</div>'
+ +'<div class="card"><div class="row"><div class="grow"><b>شهادتي</b><div class="muted">بتتفتح لما تخلص المستوى أو الكورس كامل</div></div><button class="ib" data-act="go" data-arg="cert">افتح</button></div></div>'
  +badgesCard()
- +'<div class="card"><div class="row"><div class="mm sm">MM</div><div class="grow"><div class="owner" style="text-align:start">ENG/ MOHAMED MAGED</div><div class="muted" style="font-size:12px">صاحب التطبيق ومصمّمه</div></div><button class="ib" data-act="go" data-arg="about">عن التطبيق</button></div></div>'
+ +'<div class="card"><div class="row"><div class="mm sm">MM</div><div class="grow"><div style="font-size:13px;font-weight:700">محمد ماجد، مالك ومطوّر</div><div class="owner" style="text-align:start;font-size:9.5px">ENG/ MOHAMED MAGED</div></div><button class="ib" data-act="go" data-arg="about">عن التطبيق</button></div></div>'
  +'<button class="btn alt" data-act="go" data-arg="mist">دفتر أخطائي ('+Object.keys(S.miss).length+')</button><div style="height:8px"></div>'
  +'<button class="btn alt" data-act="go" data-arg="place">اختبار تحديد المستوى</button><div style="height:8px"></div>'
  +'<button class="btn alt" data-act="go" data-arg="changes">سجل التحديثات (v'+VER+')</button></div>'
@@ -388,8 +632,8 @@ function aboutView(){
  return '<header class="top"><div class="brand"><button class="ib" data-act="go" data-arg="me">\u2192</button><div><b>عن التطبيق</b><small>v'+VER+'</small></div></div></header>'
  +'<div class="card center"><div class="mm lg" style="margin:0 auto 12px">MM</div>'
  +'<h2 style="margin:0">أنديامو</h2><div class="muted">كورس إيطالي كامل بالعربي من A1 للإتقان C2</div>'
- +'<div class="sep"></div><div class="owner">ENG/ MOHAMED MAGED · OWNER &amp; DESIGNER</div>'
- +'<div class="muted" style="font-size:12.5px;margin-top:6px">صاحب التطبيق ومصمّمه</div></div>'
+ +'<div class="sep"></div><div class="ownerar" style="font-size:14px;font-weight:700;color:var(--ink)">محمد ماجد، مالك ومطوّر</div>'
+ +'<div class="owner" style="margin-top:4px">ENG/ MOHAMED MAGED · OWNER &amp; DEVELOPER</div></div>'
  +'<div class="card"><h2>المحتوى</h2><p class="muted">'+LESSONS.length+' درس و'+Object.keys(WORD).length+' كلمة عبر 6 مستويات (A1–C2)، مع حوارات ونطق وتمارين وامتحانات مستوى.</p>'
  +'<p class="muted">يعمل بدون إنترنت بعد أول فتح. النطق بيستخدم صوت الجهاز الإيطالي.</p>'
  +'<div class="sep"></div><div class="row"><div class="grow muted">الإصدار</div><b>v'+VER+'</b></div></div>'
@@ -1127,9 +1371,12 @@ function render(){
  else if(V.n==="dlg")h=dlgView();
  else if(V.n==="dlgx")h=dlgDetail();
  else if(V.n==="about")h=aboutView();
+ else if(V.n==="cert")h=certPage();
+ else if(V.n==="certv")h=certView(V.a);
  else if(V.n==="trans")h=transView();
  else h=home();
- app.innerHTML='<div class="tricolore"></div>'+h+(V.n==="lesson"?"":nav());
+ var offb=(navigator.onLine===false)?'<div class="offbar">مفيش نت دلوقتي — التطبيق شغّال من الملفات المحفوظة على الجهاز</div>':'';
+ app.innerHTML='<div class="tricolore"></div>'+offb+h+(V.n==="lesson"?"":nav());
  document.body.className=S.set.dark?"dark":"";
 }
 
@@ -1139,7 +1386,7 @@ app.addEventListener("click",function(e){
  var act=el.getAttribute("data-act"),a=el.getAttribute("data-arg")||"";
  if(act==="go"){
   if(a.indexOf("level:")===0){go("level",a.slice(6));return}
-  if(a==="review")RV.show=false;
+  if(a==="review"){RV.show=false;RV.n=0;RV.last=null}
   go(a);
  }
  else if(act==="dictlv"){DLV=a;render()}
@@ -1153,7 +1400,7 @@ app.addEventListener("click",function(e){
  else if(act==="next")nextStep();
  else if(act==="pick")pick(+a);
  else if(act==="reveal"){RV.show=true;render()}
- else if(act==="grade"){var w=dueWords()[0];if(w){srsGrade(w,a==="1");addXp(1)}RV.show=false;render()}
+ else if(act==="grade"){var w=dueWords()[0];if(w){srsGrade(w,a==="1");addXp(1);RV.n=(RV.n||0)+1;RV.last={w:w,days:S.srs[w]?Math.max(1,S.srs[w].due-dayNum(today())):1};save()}RV.show=false;render()}
  else if(act==="dark"){S.set.dark=!S.set.dark;save();render()}
  else if(act==="rate"){S.set.rate=+a;save();render()}
  else if(act==="goal"){S.set.goal=+a;save();render()}
@@ -1220,10 +1467,16 @@ app.addEventListener("click",function(e){
  else if(act==="placepick"){var Q=window.PLACE||[],qq=Q[PL.i];PL.ans[PL.i]=PL.ord[+a];if(PL.ans[PL.i]===qq.a)PL.correct++;PL.i++;PL.ord=null;if(PL.i>=Q.length)PL.done=true;render();}
  else if(act==="placereset"){PL={i:0,ans:[],correct:0,done:false,ord:null};render()}
  else if(act==="startlevel"){S.start=a;S.placed=1;save();go("level",a)}
+ else if(act==="certopen"){CT.k=a;CT.msg="";go("certv",a)}
+ else if(act==="certsave"){certSave()}
+ else if(act==="certshare"){certShare()}
+ else if(act==="certpdf"){window.print()}
+ else if(act==="offload"){offDownload()}
  else if(act==="reset"){if(confirm("هتمسح كل تقدمك. متأكد؟")){try{localStorage.removeItem(LS)}catch(e){}load();go("home")}}
 });
 app.addEventListener("input",function(e){
  var el=e.target;if(!el)return;var k=el.getAttribute("data-input");
+ if(k==="name"){S.name=el.value;save()}
  if(k==="dict"&&!S.usedDict){S.usedDict=1;save()}
  if(k==="dict"){DQ=el.value;var box=document.getElementById("dlist");if(box)box.innerHTML=dictRows(DQ);}
  else if(k==="gram"){GR.q=el.value;var gl=document.getElementById("glist");if(gl)gl.innerHTML=grRows();}
@@ -1231,5 +1484,12 @@ app.addEventListener("input",function(e){
  else if(k==="listen"){LSN.typed=el.value;}
  else if(k==="trans"){TR.typed=el.value;}
 });
+app.addEventListener("change",function(e){
+ var el=e.target;if(!el)return;
+ if(el.getAttribute("data-input")==="name"){S.name=(el.value||"").trim();save();render()}
+});
+window.addEventListener("online",function(){render()});
+window.addEventListener("offline",function(){render()});
+offProbe();
 render();
 })();

@@ -94,6 +94,35 @@ nav div.on{color:var(--green);font-weight:700}
 .mm{display:grid;place-items:center;width:64px;height:64px;border-radius:18px;background:var(--green);color:#FAF4E8;font-family:Georgia,"Times New Roman",serif;font-style:italic;font-size:30px;letter-spacing:-.5px;box-shadow:var(--shadow)}
 .mm.sm{width:22px;height:22px;border-radius:7px;font-size:11px;letter-spacing:-.2px;box-shadow:none}
 .mm.lg{width:84px;height:84px;border-radius:24px;font-size:40px}
+.mm.xs{width:19px;height:19px;border-radius:6px;font-size:9.5px;letter-spacing:-.2px;box-shadow:none;display:inline-grid}
+.ownerstrip{display:flex;align-items:center;gap:6px;justify-content:flex-start;padding:0 2px 8px;color:var(--muted);font-size:11.5px}
+.ownerar{font-size:12px;color:var(--muted);text-align:center;direction:rtl;margin-top:2px;letter-spacing:0}
+.offbar{position:sticky;top:3px;z-index:45;background:var(--terra);color:#fff;text-align:center;font-size:12.5px;padding:6px 10px}
+
+/* ---------- الشهادة ---------- */
+.certwrap{margin:12px 0}
+.cert{background:#FAF4E8;color:#221F1A;border:2px solid var(--green);border-radius:18px;padding:26px 18px;text-align:center;box-shadow:var(--shadow);position:relative;overflow:hidden}
+.cert:before{content:"";position:absolute;inset:8px;border:1px solid var(--gold);border-radius:12px;pointer-events:none}
+.cert .ctitle{font-size:24px;font-weight:800;color:var(--green);margin-top:4px}
+.cert .csub{font-size:12.5px;color:#7A7264;margin-top:2px}
+.cert .cfor{font-size:12.5px;color:#7A7264;margin-top:18px}
+.cert .cname{font-size:26px;font-weight:800;color:var(--green);margin:6px 0 2px}
+.cert .cline{height:1px;background:#E8DFCC;margin:12px auto;width:70%}
+.cert .clv{font-size:14px;font-weight:700}
+.cert .cmeta{display:flex;justify-content:center;gap:26px;margin-top:14px}
+.cert .cmeta div{display:flex;flex-direction:column}
+.cert .cmeta b{font-size:17px}
+.cert .cmeta span{font-size:11.5px;color:#7A7264}
+.cert .cown{margin-top:22px;font-size:13px}
+.cert .cown small{display:block;font-size:9.5px;letter-spacing:.14em;color:#7A7264;margin-top:3px;direction:ltr;unicode-bidi:isolate}
+@media print{
+ body{background:#fff}
+ .tricolore,nav,header.top,.noprint,.offbar{display:none!important}
+ #app{padding:0;max-width:100%}
+ .card:not(#certcard){display:none!important}
+ .certwrap{margin:0}
+ .cert{box-shadow:none;border-color:#0F5A45;page-break-inside:avoid}
+}
 .owner{font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);direction:ltr;unicode-bidi:isolate;text-align:center;line-height:1.7}
 .sitefoot{display:flex;flex-direction:column;align-items:center;gap:8px;padding:18px 0 10px;border-top:1px solid var(--line);margin-top:16px}
 #splash{position:fixed;inset:0;z-index:200;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;transition:opacity .45s ease}
@@ -101,3 +130,6 @@ nav div.on{color:var(--green);font-weight:700}
 #splash .sname{font-size:22px;font-weight:800;letter-spacing:.3px;color:var(--ink)}
 #splash .stri{width:120px;height:4px;border-radius:99px;background:linear-gradient(90deg,#0F8A5F 0 33%,#D9A93C 33% 66%,#C0392B 66% 100%)}
 #splash .owner{position:absolute;bottom:42px;left:0;right:0}
+#splash .sowner{position:absolute;bottom:34px;left:0;right:0;display:flex;flex-direction:column;align-items:center;gap:7px;color:var(--muted)}
+#splash .sowner>span{font-size:12px}
+#splash .sowner .sen{font-size:9.5px;letter-spacing:.16em;direction:ltr;unicode-bidi:isolate}
