@@ -18,12 +18,21 @@ function ic(n,sz){return '<svg width="'+(sz||20)+'" height="'+(sz||20)+'" viewBo
 
 /* ---------- state ---------- */
 var S;
-function load(){try{S=JSON.parse(localStorage.getItem(LS))}catch(e){}
- S=S||{};S.xp=S.xp||0;S.streak=S.streak||0;S.last=S.last||"";
- S.done=S.done||{};S.srs=S.srs||{};S.daily=S.daily||{};S.miss=S.miss||{};S.start=S.start||"A1";
- S.set=S.set||{dark:false,rate:1};S.set.goal=S.set.goal||20;S.ans=S.ans||{ok:0,all:0};
- S.set.fs=(S.set.fs===1||S.set.fs===2)?S.set.fs:0;S.plan=S.plan||{};S.pos=S.pos||null;}
-function save(){try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
+function obj(v){return v&&typeof v==="object"&&Object.prototype.toString.call(v)==="[object Object]"?v:{}}
+function num(v,d){v=+v;return isFinite(v)?v:d}
+function load(){
+ var raw=null;try{raw=localStorage.getItem(LS)}catch(e){raw=null}
+ var o=null;try{o=raw?JSON.parse(raw):null}catch(e){o=null}
+ var fixed=obj(o);if(!o||fixed!==o){try{localStorage.setItem(LS,"{}")}catch(e){}}
+ S=fixed;S.xp=num(S.xp,0);S.streak=num(S.streak,0);S.longest=num(S.longest,0);S.last=typeof S.last==="string"?S.last:"";
+ S.done=obj(S.done);S.srs=obj(S.srs);S.daily=obj(S.daily);S.miss=obj(S.miss);S.dans=obj(S.dans);S.plan=obj(S.plan);
+ S.start=(typeof S.start==="string"&&S.start)?S.start:"A1";
+ S.set=obj(S.set);S.set.dark=!!S.set.dark;S.set.rate=num(S.set.rate,1)||1;S.set.goal=num(S.set.goal,20)||20;
+ S.set.fs=(S.set.fs===1||S.set.fs===2)?S.set.fs:0;
+ S.ans=obj(S.ans);S.ans.ok=num(S.ans.ok,0);S.ans.all=num(S.ans.all,0);
+ if(S.pos&&(typeof S.pos!=="object"||S.pos===null||Object.prototype.toString.call(S.pos)!=="[object Object]"))S.pos=null;
+}
+function save(){try{localStorage.setItem(LS,JSON.stringify(S));SAVE_OK=true}catch(e){SAVE_OK=false}}
 function today(){var d=new Date();return d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2)}
 function dayNum(s){var p=s.split("-");return Math.floor(Date.UTC(+p[0],+p[1]-1,+p[2])/864e5)}
 function touch(){var t=today();if(S.last!==t){if(S.last&&dayNum(t)-dayNum(S.last)===1)S.streak++;else S.streak=1;S.last=t}S.longest=Math.max(S.longest||0,S.streak||0);save()}
@@ -99,8 +108,10 @@ function restoreFile(file){
  fr.onload=function(){
   try{
    var o=JSON.parse(fr.result),st=o&&(o.state||o);
-   if(!st||typeof st!=="object"||(!st.done&&!st.srs&&!st.xp)){BK.msg="الملف مش نسخة صالحة من أنديامو";render();return}
-   localStorage.setItem(LS,JSON.stringify(st));load();BK.msg="اترجعت نسختك";render();
+   var known=obj(st)&&(("xp" in st)||("done" in st)||("srs" in st));
+   var okB=known&&(st.done===undefined||Object.prototype.toString.call(st.done)==="[object Object]");
+   if(!okB){BK.msg="الملف مش نسخة صالحة من أنديامو";RST=null;render();return}
+   RST={st:st,at:(o&&typeof o.at==="string")?o.at:""};BK.msg="";render();
   }catch(e){BK.msg="الملف مش مقروء";render()}
  };
  fr.readAsText(file);
@@ -126,6 +137,7 @@ function srsUpcoming(n){
 /* ---------- speech ---------- */
 var CB={},cbN=0;
 window.__ttsDone=function(id){var f=CB[id];if(f){delete CB[id];f()}};
+function itVoice(){try{if(!window.speechSynthesis)return -1;var vs=(speechSynthesis.getVoices()||[]).filter(function(v){return /^it/i.test(v.lang)});return vs.length?1:0}catch(e){return -1}}
 function speak(text,rate,done){
  rate=rate||S.set.rate||1;
  try{
@@ -145,7 +157,7 @@ function playSeq(lines,i){
 }
 
 /* ---------- views ---------- */
-var BK={msg:""}, LSQ="", V={n:"home",a:null}, RV={show:false,n:0,last:null}, CT={k:"all",msg:""}, OFF={st:"idle",n:0,tot:0}, OFFC="andiamo-offline", L=null, PL={i:0,ans:[],correct:0,done:false,ord:null}, DQ="", DLV="all", DFAV=false, TR={ord:null,i:0,typed:"",done:false,ok:false,correct:0};
+var SAVE_OK=true, RST=null, BK={msg:""}, LSQ="", V={n:"home",a:null}, RV={show:false,n:0,last:null}, CT={k:"all",msg:""}, OFF={st:"idle",n:0,tot:0}, OFFC="andiamo-offline", L=null, PL={i:0,ans:[],correct:0,done:false,ord:null}, DQ="", DLV="all", DFAV=false, TR={ord:null,i:0,typed:"",done:false,ok:false,correct:0};
 var CH={st:"idle",left:60,score:0,q:null,ord:null,pick:-1,ans:false,timer:null,pool:[],sec:60,lv:"mid"};
 var CHLV={easy:["A1","A2"],mid:["A1","A2","B1","B2"],hard:["B1","B2","C1","C2"]};
 var CHLVA={easy:"سهل",mid:"متوسط",hard:"صعب"};
@@ -176,7 +188,7 @@ function wordCard(w){
  if(!w)return "";
  var it=WORD[w];
  return '<div class="card"><div class="muted">كلمة اليوم</div><div class="wd"><div class="grow"><div class="big it">'+esc(w)+'</div><div class="muted">'+esc(it.ar)+' · '+it.lv+'</div></div>'
- +'<button class="ib" data-act="play" data-arg="'+esc(w)+'">'+ic("snd",18)+'</button></div></div>';
+ +'<button class="ib" data-act="play" data-arg="'+esc(w)+'" aria-label="اسمع الكلمة">'+ic("snd",18)+'</button></div></div>';
 }
 function lvlRow(l){
  var d=lvDone(l),p=l.lessons.length?Math.round(100*d/l.lessons.length):0;
@@ -439,12 +451,12 @@ function startLesson(id,fresh){
 function lesson(){
  if(!L)return home();
  var l=L.les,s=L.step,steps=["المفردات","القاعدة","الحوار","تمرين","اختبار"],body="";
- var head='<header class="top"><div class="brand"><button class="ib" data-act="back">→</button><div><b style="font-size:15px">'+esc(l.t)+'</b><small class="it">'+esc(l.it)+'</small></div></div>'
+ var head='<header class="top"><div class="brand"><button class="ib" data-act="back" aria-label="رجوع">→</button><div><b style="font-size:15px">'+esc(l.t)+'</b><small class="it">'+esc(l.it)+'</small></div></div>'
   +'<button class="ver" data-act="go" data-arg="level:'+l.lv+'">إغلاق</button></header>';
  var tabs='<div class="tabs">'+steps.map(function(t,i){return '<span class="'+(i===s?"on":"")+'">'+t+'</span>'}).join("")+'</div>';
  if(s===0){
   body='<div class="card"><h2>'+esc(l.t)+'</h2><div class="muted">'+l.v.length+' كلمة · اضغط زر الصوت تسمع النطق</div><div class="sep"></div>'
-   +l.v.map(function(w){return '<div class="vocab"><div class="w it">'+esc(w[0])+'</div><div class="m">'+esc(w[1])+'</div><button class="ib" data-act="wslow" data-arg="'+esc(w[0])+'" title="بطيء">0.6×</button><button class="ib" data-act="play" data-arg="'+esc(w[0])+'">'+ic("snd",18)+'</button></div>'}).join("")
+   +l.v.map(function(w){return '<div class="vocab"><div class="w it">'+esc(w[0])+'</div><div class="m">'+esc(w[1])+'</div><button class="ib" data-act="wslow" data-arg="'+esc(w[0])+'" title="بطيء" aria-label="اسمع ببطء">0.6×</button><button class="ib" data-act="play" data-arg="'+esc(w[0])+'" aria-label="اسمع الكلمة">'+ic("snd",18)+'</button></div>'}).join("")
    +'</div><button class="btn alt" data-act="wall" style="margin-bottom:8px">اسمع كل الكلمات ورا بعض</button><button class="btn" data-act="next">القاعدة ›</button>';
  }else if(s===1){
   var g=l.g||{t:"",b:"",l:[],n:""};
@@ -454,7 +466,7 @@ function lesson(){
    +'<button class="btn" data-act="next">الحوار ›</button>';
  }else if(s===2){
   body='<div class="card"><h2>حوار: '+esc(l.it)+'</h2><button class="btn alt" data-act="playall">▶ اسمع الحوار كله</button><div class="sep"></div>'
-   +(l.d||[]).map(function(x,i){return '<div class="dlg"><div class="who">'+esc(x[0])+'</div><div class="say"><div class="it">'+esc(mix(x[1]))+'</div><div class="ar">'+esc(x[2])+'</div></div><button class="ib" data-act="play" data-arg="'+esc(x[1])+'">'+ic("snd",18)+'</button></div>'}).join("")
+   +(l.d||[]).map(function(x,i){return '<div class="dlg"><div class="who">'+esc(x[0])+'</div><div class="say"><div class="it">'+esc(mix(x[1]))+'</div><div class="ar">'+esc(x[2])+'</div></div><button class="ib" data-act="play" data-arg="'+esc(x[1])+'" aria-label="اسمع الجملة">'+ic("snd",18)+'</button></div>'}).join("")
    +'</div><button class="btn" data-act="next">التمرين ›</button>';
  }else if(s===3){
   var qs=l.q||[],cur=qs[L.qi];
@@ -630,7 +642,7 @@ function planView(){
 }
 function progressView(){
  var p=Math.round(100*totalDone()/LESSONS.length);
- var head='<header class="top"><div class="brand"><button class="ib" data-act="go" data-arg="me">→</button><div><b>تقدّمي بالتفصيل</b><small>كل أرقامك في مكان واحد</small></div></div></header>';
+ var head='<header class="top"><div class="brand"><button class="ib" data-act="go" data-arg="me" aria-label="رجوع">→</button><div><b>تقدّمي بالتفصيل</b><small>كل أرقامك في مكان واحد</small></div></div></header>';
  var wc=Object.keys(S.srs).length,due=dueWords().length;
  var mastered=Object.keys(S.srs).filter(function(k){return (S.srs[k].box||0)>=3}).length;
  var st=pgStats(),n=PG.r,avg=st.act?Math.round(st.sum/st.act):0;
@@ -679,12 +691,14 @@ function me(){
  +'<div class="sep"></div>'
  +'<div class="row"><div class="grow">حجم الخط</div>'
  +[[0,"عادي"],[1,"كبير"],[2,"أكبر"]].map(function(f){return '<button class="ib" data-act="fs" data-arg="'+f[0]+'" style="'+((S.set.fs||0)===f[0]?"border-color:var(--green);font-weight:700":"")+'">'+f[1]+'</button>'}).join(" ")+'</div>'
+ +(itVoice()===0?'<div class="sep"></div><div class="muted" style="font-size:12.5px">مفيش صوت إيطالي متسطّب على الجهاز. النطق هيطلع بالصوت الافتراضي وممكن ينطق غلط، وتقدر تسطّب صوت إيطالي من إعدادات الجهاز.</div>':'')
  +'</div>'
  +'<div class="card"><h2>الاستخدام من غير نت</h2>'+offCard()+'</div>'
  +'<div class="card"><h2>نسخة احتياطية من تقدمك</h2><div class="muted">لو غيّرت الموبايل أو مسحت التطبيق، تقدر ترجّع تقدمك من ملف.</div>'
  +'<button class="btn alt" data-act="bak" style="margin-top:10px">احفظ نسخة من تقدمي</button><div style="height:8px"></div>'
  +'<button class="btn alt" data-act="rst">استرجع من نسخة</button>'
  +'<input type="file" id="rstf" accept="application/json,.json" style="display:none">'
+ +(RST?'<div class="sep"></div><div class="muted">الملف فيه '+Object.keys(RST.st.done||{}).length+' درس مكتمل و'+num(RST.st.xp,0)+' نقطة'+(RST.at?'، محفوظ بتاريخ \u2066'+esc(RST.at.slice(0,10))+'\u2069':'')+'. الاستعادة هتستبدل تقدمك الحالي.</div><div style="height:10px"></div><button class="btn" data-act="rstyes">أيوة، استرجع النسخة</button><div style="height:8px"></div><button class="btn alt" data-act="rstno">إلغاء</button>':'')
  +(BK.msg?'<div class="muted" style="margin-top:8px">'+esc(BK.msg)+'</div>':'')+'</div>'
  +'<div class="card"><div class="row"><div class="grow"><b>شهادتي</b><div class="muted">بتتفتح لما تخلص المستوى أو الكورس كامل</div></div><button class="ib" data-act="go" data-arg="cert">افتح</button></div></div>'
  +badgesCard()
@@ -695,7 +709,7 @@ function me(){
  +'<div class="card"><button class="btn alt" data-act="reset">مسح كل التقدّم</button></div>';
 }
 function aboutView(){
- return '<header class="top"><div class="brand"><button class="ib" data-act="go" data-arg="me">\u2192</button><div><b>عن التطبيق</b><small>v'+VER+'</small></div></div></header>'
+ return '<header class="top"><div class="brand"><button class="ib" data-act="go" data-arg="me" aria-label="رجوع">\u2192</button><div><b>عن التطبيق</b><small>v'+VER+'</small></div></div></header>'
  +'<div class="card center"><div class="mm lg" style="margin:0 auto 12px">MM</div>'
  +'<h2 style="margin:0">أنديامو</h2><div class="muted">كورس إيطالي كامل بالعربي من A1 للإتقان C2</div>'
  +'<div class="sep"></div><div class="ownerar" style="font-size:14px;font-weight:700;color:var(--ink)">محمد ماجد، مالك ومطوّر</div>'
@@ -832,7 +846,7 @@ function phraseView(){
  return '<header class="top"><div class="brand"><button class="ib" data-act="go" data-arg="home">→</button><div><b>عبارات السفر</b><small>'+P.length+' أقسام · '+(P.reduce(function(a,x){return a+x.items.length},0))+' عبارة</small></div></div></header>'
   +'<div class="tabs" style="flex-wrap:wrap">'+P.map(function(x,i){return '<span class="'+(i===PH?"on":"")+'" data-act="phcat" data-arg="'+i+'" style="flex:0 0 auto;padding:8px 12px">'+esc(x.c)+'</span>'}).join("")+'</div>'
   +'<div class="card">'+c.items.map(function(it){
-    return '<div class="vocab"><div class="w it">'+esc(it[0])+'</div><div class="m">'+esc(it[1])+'</div>'+'<button class="ib" data-act="play" data-arg="'+esc(it[0])+'">'+ic("snd",16)+'</button></div>';
+    return '<div class="vocab"><div class="w it">'+esc(it[0])+'</div><div class="m">'+esc(it[1])+'</div>'+'<button class="ib" data-act="play" data-arg="'+esc(it[0])+'" aria-label="اسمع النطق">'+ic("snd",16)+'</button></div>';
    }).join("")+'</div>';
 }
 var RD={tr:false,ans:{}};
@@ -1407,7 +1421,7 @@ function writeView(){
   body+='<button class="btn" data-act="checkwrite">\u062a\u062d\u0642\u0651\u0642</button>';
  }else{
   body+='<div class="card"><div class="center" style="font-size:20px;font-weight:800;color:'+(WR.ok?"var(--ok)":"var(--bad)")+'">'+(WR.ok?"\u0635\u062d \u2713":"\u0627\u0644\u0635\u062d: "+esc(w.it))+'</div>'
-   +'<div class="sep"></div><div class="row"><div class="grow it" style="font-size:18px" dir="ltr">'+esc(w.it)+'</div><button class="ib" data-act="play" data-arg="'+esc(w.it)+'">'+ic("snd",18)+'</button></div>'
+   +'<div class="sep"></div><div class="row"><div class="grow it" style="font-size:18px" dir="ltr">'+esc(w.it)+'</div><button class="ib" data-act="play" data-arg="'+esc(w.it)+'" aria-label="اسمع الكلمة">'+ic("snd",18)+'</button></div>'
    +'<div class="muted">'+esc(w.ar)+'</div></div>'
    +'<button class="btn" data-act="nextwrite">\u0643\u0644\u0645\u0629 \u062a\u0627\u0646\u064a\u0629 \u203a</button>';
  }
@@ -1450,8 +1464,9 @@ function render(){
  else if(V.n==="certv")h=certView(V.a);
  else if(V.n==="trans")h=transView();
  else h=home();
- var offb=(navigator.onLine===false)?'<div class="offbar">مفيش نت دلوقتي — التطبيق شغّال من الملفات المحفوظة على الجهاز</div>':'';
- app.innerHTML='<div class="tricolore"></div>'+offb+'<div id="page">'+h+'</div>'+(V.n==="lesson"?"":nav());
+ var offb=(navigator.onLine===false)?'<div class="offbar">مفيش نت دلوقتي. التطبيق شغّال من الملفات المحفوظة على الجهاز</div>':'';
+ var saveb=(SAVE_OK===false)?'<div class="offbar" style="background:#A33B26">مفيش مساحة على الجهاز لحفظ تقدمك. اعمل نسخة احتياطية من صفحة أنا، وبعدين امسح كاش الأوفلاين.</div>':'';
+ app.innerHTML='<div class="tricolore"></div>'+offb+saveb+'<div id="page">'+h+'</div>'+(V.n==="lesson"?"":nav());
  document.body.className=(S.set.dark?"dark ":"")+"fs"+((S.set.fs||0));
 }
 
@@ -1481,6 +1496,8 @@ app.addEventListener("click",function(e){
  else if(act==="fs"){S.set.fs=+a;save();render()}
  else if(act==="bak"){backupNow()}
  else if(act==="rst"){var rf=document.getElementById("rstf");if(rf)rf.click()}
+ else if(act==="rstyes"){if(RST){try{localStorage.setItem(LS,JSON.stringify(RST.st))}catch(e){}load();RST=null;BK.msg="اترجعت نسختك";render()}}
+ else if(act==="rstno"){RST=null;BK.msg="";render()}
  else if(act==="offclear"){if("caches" in window){caches.delete(OFFC).then(function(){OFF={st:"idle",n:0,tot:offFiles().length,size:0};render()})}}
  else if(act==="plantog"){var pp=a.split(":");S.plan=S.plan||{};var po=S.plan[pp[0]]||(S.plan[pp[0]]={});if(po[pp[1]])delete po[pp[1]];else po[pp[1]]=1;save();render()}
  else if(act==="examwrong"){var wq=(EX.wrong||[]).map(function(i){return EX.qs[i]});if(wq.length){EX={lv:EX.lv,qs:wq,i:0,pick:-1,ans:false,ok:0,ord:null,wrong:[]};render()}}
@@ -1568,6 +1585,7 @@ app.addEventListener("input",function(e){
  else if(k==="listen"){LSN.typed=el.value;}
  else if(k==="trans"){TR.typed=el.value;}
 });
+if(window.speechSynthesis){try{speechSynthesis.getVoices();speechSynthesis.onvoiceschanged=function(){if(V.n==="me")render()}}catch(e){}}
 app.addEventListener("change",function(e){
  var el=e.target;if(!el)return;
  if(el.getAttribute("data-input")==="name"){S.name=(el.value||"").trim();save();render()}
